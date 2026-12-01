@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LUMIE 통합 경영 대시보드</title>
+  <link rel="icon" href="assets/lumie-logo.jpg" />
+  <link rel="apple-touch-icon" href="assets/lumie-logo.jpg" />
+  <link rel="stylesheet" href="assets/lumie-portal.css" />
+</head>
+<body>
+  <!-- =========================================================
+       1. 맨 첫장: LUMIE 통합 메인 랜딩 대시보드
+       ========================================================= -->
+  <div id="portalHome" class="portal-home">
+    <!-- 상단 미니 유틸 바 -->
+    <header class="home-topbar">
+      <div class="home-brand-pill">
+        <span class="brand-dot"></span>
+        <span>LUMIE INTEGRATED WORKSPACE</span>
+      </div>
+      <div class="home-topbar-actions">
+        <div id="homeAuthorChip" class="author-chip locked" title="작업자 로그인 / 전환">
+          <span class="author-chip-dot"></span>
+          <span id="homeAuthorLabel">작업자 미인증 (로그인 필요)</span>
+        </div>
+        <button type="button" id="homeActivityBtn" class="soft-btn" title="전체 작업 이력 보기">
+          📋 작업이력 <span id="homeActivityCount" class="count-pill">0</span>
+        </button>
+        <button type="button" id="homePinChangeBtn" class="soft-btn" title="작업자 4자리 비밀번호 변경">
+          🔑 비번변경
+        </button>
+        <button type="button" id="homeLockBtn" class="soft-btn soft-btn-danger" hidden title="작업자 화면 잠금">
+          🔒 잠금
+        </button>
+      </div>
+    </header>
+
+    <main class="home-main">
+      <!-- 중앙 루미 고양이 로고 히어로 -->
+      <section class="hero-section">
+        <div class="logo-medallion">
+          <img src="assets/lumie-logo.jpg" alt="LUMIE 로고" class="logo-img" />
+        </div>
+        <p class="hero-tagline">발주 · 매장 입출금 · 동업 자금 · 사업전략 · 수출 체크리스트를 하나로</p>
+
+        <!-- 실시간 자동연동 흐름 배지 -->
+        <div class="sync-flow-bar" aria-label="데이터 자동 연동 구조">
+          <span class="flow-step"><strong>① 발주</strong> 매장·발주 등록</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-step"><strong>② 입출금</strong> 매장·출고 자동반영</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-step"><strong>③ 자금관리</strong> 날짜별 유보금 자동입금</span>
+        </div>
+      </section>
+
+      <!-- 5가지 대형 메뉴 버튼 (사진의 크림·모카·피치 감성과 조화) -->
+      <section class="menu-section" aria-label="통합 대시보드 메뉴">
+        <!-- 상단 핵심 운영 3개 (1~3번) -->
+        <div class="menu-grid menu-grid-top">
+          <button type="button" class="menu-card card-order" data-module="order">
+            <div class="card-top">
+              <span class="card-num">01</span>
+              <span class="card-badge" id="badge-order">실시간 연동</span>
+            </div>
+            <div class="card-icon-wrap">
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="7" y="10" width="34" height="28" rx="5" />
+                <path d="M16 10V7a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v3" />
+                <path d="M15 22h18M15 29h11" />
+                <circle cx="33" cy="29" r="3" />
+              </svg>
+            </div>
+            <div class="card-body">
+              <h2 class="card-title">1. 발주 대시보드</h2>
+              <p class="card-desc">의류 원가·마진 계산, 매장 추가 및 발주 등록 시 2번 입출금에 자동 반영</p>
+            </div>
+            <div class="card-footer">
+              <span class="card-stat" id="stat-order">매장 0개 · 발주 0건</span>
+              <span class="card-cta" data-cta>들어가기 →</span>
+            </div>
+          </button>
+
+          <button type="button" class="menu-card card-ledger" data-module="store-ledger">
+            <div class="card-top">
+              <span class="card-num">02</span>
+              <span class="card-badge" id="badge-ledger">출고·입금 연동</span>
+            </div>
+            <div class="card-icon-wrap">
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 11h30v26a4 4 0 0 1-4 4H13a4 4 0 0 1-4-4V11z" />
+                <path d="M15 7v8M33 7v8M9 19h30" />
+                <path d="M16 26h7M26 26h6M16 33h10" />
+              </svg>
+            </div>
+            <div class="card-body">
+              <h2 class="card-title">2. 매장별 입출금</h2>
+              <p class="card-desc">매장별 출고·입금·미수금 관리 · 입금액은 3번 자금관리 유보금에 자동 반영</p>
+            </div>
+            <div class="card-footer">
+              <span class="card-stat" id="stat-ledger">매장 0개 · 미수금 0원</span>
+              <span class="card-cta" data-cta>들어가기 →</span>
+            </div>
+          </button>
+
+          <button type="button" class="menu-card card-fund" data-module="partnership">
+            <div class="card-top">
+              <span class="card-num">03</span>
+              <span class="card-badge" id="badge-fund">유보금 자동집계</span>
+            </div>
+            <div class="card-icon-wrap">
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="24" cy="24" r="16" />
+                <path d="M17 19l3.5 11L24 21l3.5 9L31 19" />
+                <path d="M15 24h18" />
+              </svg>
+            </div>
+            <div class="card-body">
+              <h2 class="card-title">3. 자금관리</h2>
+              <p class="card-desc">동업 사내 유보금(날짜별 매장 입금 자동 반영), 배당·회사 지출·선지출 정산</p>
+            </div>
+            <div class="card-footer">
+              <span class="card-stat" id="stat-fund">잔여 유보금 0원</span>
+              <span class="card-cta" data-cta>들어가기 →</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- 하단 전략·수출 2개 (4~5번) -->
+        <div class="menu-grid menu-grid-bottom">
+          <button type="button" class="menu-card card-wide card-strategy" data-module="strategy">
+            <div class="card-wide-left">
+              <div class="card-icon-wrap">
+                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M8 36V12a3 3 0 0 1 3-3h26a3 3 0 0 1 3 3v24" />
+                  <path d="M5 36h38" />
+                  <path d="M14 28l7-7 6 5 8-10" />
+                  <path d="M30 16h5v5" />
+                </svg>
+              </div>
+            </div>
+            <div class="card-wide-content">
+              <div class="card-top">
+                <span class="card-num">04</span>
+                <span class="card-badge">33 Slides 전략</span>
+              </div>
+              <h2 class="card-title">4. 사업전략 보고서</h2>
+              <p class="card-desc">대만·홍콩 수출 혁신 전략, 시장 분석, 손익·예산 시뮬레이터 프레젠테이션</p>
+              <div class="card-footer">
+                <span class="card-stat">대만·홍콩 수출 마스터플랜</span>
+                <span class="card-cta" data-cta>들어가기 →</span>
+              </div>
+            </div>
+          </button>
+
+          <button type="button" class="menu-card card-wide card-checklist" data-module="checklist">
+            <div class="card-wide-left">
+              <div class="card-icon-wrap">
+                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="10" y="7" width="28" height="34" rx="4" />
+                  <path d="M18 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" />
+                  <path d="M16 18l3 3 5-6" />
+                  <path d="M27 18h6" />
+                  <path d="M16 29l3 3 5-6" />
+                  <path d="M27 29h6" />
+                </svg>
+              </div>
+            </div>
+            <div class="card-wide-content">
+              <div class="card-top">
+                <span class="card-num">05</span>
+                <span class="card-badge">소싱·수출 실무</span>
+              </div>
+              <h2 class="card-title">5. 수출 체크리스트</h2>
+              <p class="card-desc">중국 의류 소싱 점검, 실시간 환율·마진 계산기 및 공장·거래처 CRM 관리</p>
+              <div class="card-footer">
+                <span class="card-stat">작업자별 체크·거래처 기록</span>
+                <span class="card-cta" data-cta>들어가기 →</span>
+              </div>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <footer class="home-footer">
+        <p>LUMIE 통합 관리 시스템 · 신인수 · 김문철 · 김은순 · 모든 작업 내역에 로그인 작업자 이름이 자동 표시됩니다.</p>
+      </footer>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       2. 모듈 작업 화면 (상단 통합 네비게이션 바 + iframe 컨테이너)
+       ========================================================= -->
+  <div id="portalWorkspace" class="portal-workspace" hidden>
+    <header class="ws-navbar">
+      <div class="ws-nav-left">
+        <button type="button" id="wsHomeBtn" class="ws-home-btn" title="메인 홈으로 돌아가기">
+          <img src="assets/lumie-logo.jpg" alt="LUMIE" class="ws-mini-logo" />
+          <span>LUMIE 홈</span>
+        </button>
+
+        <nav class="ws-tabs" aria-label="대시보드 빠른 전환">
+          <button type="button" class="ws-tab" data-nav="order"><span class="tab-num">1</span> 발주</button>
+          <button type="button" class="ws-tab" data-nav="store-ledger"><span class="tab-num">2</span> 매장 입출금</button>
+          <button type="button" class="ws-tab" data-nav="partnership"><span class="tab-num">3</span> 자금관리</button>
+          <button type="button" class="ws-tab" data-nav="strategy"><span class="tab-num">4</span> 사업전략</button>
+          <button type="button" class="ws-tab" data-nav="checklist"><span class="tab-num">5</span> 수출 체크</button>
+        </nav>
+      </div>
+
+      <div class="ws-nav-right">
+        <button type="button" id="wsAuthorBtn" class="ws-author-badge" title="클릭하여 작업자 전환 (비밀번호 입력)">
+          <span class="ws-author-avatar" id="wsAuthorAvatar">신</span>
+          <span class="ws-author-text">작업자: <strong id="wsAuthorName">신인수</strong></span>
+          <span class="ws-switch-tag">전환</span>
+        </button>
+        <button type="button" id="wsActivityBtn" class="ws-icon-btn" title="통합 작업 이력">
+          📋 <span class="hide-sm">이력</span>
+        </button>
+        <button type="button" id="wsPinChangeBtn" class="ws-icon-btn" title="비밀번호 변경">
+          🔑 <span class="hide-sm">비번</span>
+        </button>
+        <button type="button" id="wsLockBtn" class="ws-icon-btn ws-lock-btn" title="작업자 잠금 및 홈으로">
+          🔒 <span class="hide-sm">잠금</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="iframeHost" class="ws-iframe-host">
+      <!-- 각 모듈 iframe은 최초 열람 시 생성되어 전환 시 상태를 유지합니다 -->
+    </div>
+  </div>
+
+  <!-- =========================================================
+       3. 통합 작업자 비밀번호(PIN) 로그인 모달 (메인 1~5 진입 시)
+       ========================================================= -->
+  <div id="pinLoginModal" class="lumie-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pinLoginTitle" hidden>
+    <div class="lumie-modal lumie-modal-pin">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow" id="pinTargetModuleBadge">LUMIE 통합 인증</span>
+          <h3 id="pinLoginTitle">작업자 선택 및 비밀번호 입력</h3>
+        </div>
+        <button type="button" class="modal-close" id="pinLoginCloseBtn" aria-label="닫기">✕</button>
+      </div>
+
+      <p class="modal-desc" id="pinLoginDesc">
+        본인 이름을 선택하고 4자리 비밀번호를 입력하면, 1~5번 모든 작업에 작업자 이름이 자동 표시됩니다.
+      </p>
+
+      <div class="pin-author-grid" id="pinAuthorGrid">
+        <button type="button" class="pin-author-btn active" data-pin-author="신인수">
+          <span class="pin-avatar">신</span>
+          <span>신인수</span>
+        </button>
+        <button type="button" class="pin-author-btn" data-pin-author="김문철">
+          <span class="pin-avatar">김</span>
+          <span>김문철</span>
+        </button>
+        <button type="button" class="pin-author-btn" data-pin-author="김은순">
+          <span class="pin-avatar">은</span>
+          <span>김은순</span>
+        </button>
+      </div>
+
+      <form id="pinLoginForm">
+        <div class="pin-dots" id="pinDots" aria-hidden="true">
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+        </div>
+
+        <input
+          type="password"
+          inputmode="numeric"
+          maxlength="4"
+          id="pinLoginInput"
+          class="pin-input"
+          placeholder="4자리 숫자 입력"
+          autocomplete="off"
+          required
+        />
+
+        <div id="pinLoginError" class="pin-error" role="alert" hidden></div>
+
+        <div class="pin-keypad" id="pinKeypad">
+          <button type="button" class="key-btn" data-key="1">1</button>
+          <button type="button" class="key-btn" data-key="2">2</button>
+          <button type="button" class="key-btn" data-key="3">3</button>
+          <button type="button" class="key-btn" data-key="4">4</button>
+          <button type="button" class="key-btn" data-key="5">5</button>
+          <button type="button" class="key-btn" data-key="6">6</button>
+          <button type="button" class="key-btn" data-key="7">7</button>
+          <button type="button" class="key-btn" data-key="8">8</button>
+          <button type="button" class="key-btn" data-key="9">9</button>
+          <button type="button" class="key-btn key-muted" data-key="clear">초기화</button>
+          <button type="button" class="key-btn" data-key="0">0</button>
+          <button type="button" class="key-btn key-muted" data-key="back">⌫</button>
+        </div>
+
+        <p class="pin-hint">초기 비밀번호는 모두 <strong>0000</strong>입니다. 상단 <strong>비번변경</strong>에서 작업자별로 변경할 수 있습니다.</p>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="pinLoginCancelBtn">취소</button>
+          <button type="submit" class="btn-primary" style="flex: 1;">확인하고 들어가기</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       4. 비밀번호 변경 모달
+       ========================================================= -->
+  <div id="pinChangeModal" class="lumie-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pinChangeTitle" hidden>
+    <div class="lumie-modal">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">보안 설정</span>
+          <h3 id="pinChangeTitle">작업자 비밀번호 변경</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="pinChangeModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="modal-desc">작업자별로 4자리 숫자 비밀번호를 따로 설정할 수 있습니다. (초기 비밀번호: 0000)</p>
+
+      <form id="pinChangeForm" class="modal-form">
+        <div class="field">
+          <label for="pinChangeAuthor">대상 작업자</label>
+          <select id="pinChangeAuthor">
+            <option value="신인수">신인수</option>
+            <option value="김문철">김문철</option>
+            <option value="김은순">김은순</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pinCurrentInput">현재 비밀번호 (4자리)</label>
+          <input type="password" inputmode="numeric" maxlength="4" id="pinCurrentInput" placeholder="현재 4자리 숫자" autocomplete="off" required />
+        </div>
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="pinNewInput">새 비밀번호 (4자리)</label>
+            <input type="password" inputmode="numeric" maxlength="4" id="pinNewInput" placeholder="새 4자리 숫자" autocomplete="off" required />
+          </div>
+          <div class="field">
+            <label for="pinConfirmInput">새 비밀번호 확인</label>
+            <input type="password" inputmode="numeric" maxlength="4" id="pinConfirmInput" placeholder="다시 입력" autocomplete="off" required />
+          </div>
+        </div>
+        <div id="pinChangeError" class="pin-error" role="alert" hidden></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal="pinChangeModal">취소</button>
+          <button type="submit" class="btn-primary">비밀번호 변경 확정</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       5. 통합 작업 이력(Activity Log) 모달
+       ========================================================= -->
+  <div id="activityModal" class="lumie-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="activityModalTitle" hidden>
+    <div class="lumie-modal lumie-modal-wide">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">ALL MODULES AUDIT LOG</span>
+          <h3 id="activityModalTitle">통합 작업자 활동 이력 (1~5번 전체)</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="activityModal" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="activity-filters">
+        <select id="activityFilterAuthor">
+          <option value="ALL">전체 작업자</option>
+          <option value="신인수">신인수</option>
+          <option value="김문철">김문철</option>
+          <option value="김은순">김은순</option>
+        </select>
+        <select id="activityFilterModule">
+          <option value="ALL">전체 대시보드</option>
+          <option value="order">1. 발주 대시보드</option>
+          <option value="store-ledger">2. 매장별 입출금</option>
+          <option value="partnership">3. 자금관리</option>
+          <option value="strategy">4. 사업전략 보고서</option>
+          <option value="checklist">5. 수출 체크리스트</option>
+          <option value="portal">통합 메인</option>
+        </select>
+        <span id="activityCountSummary" class="activity-summary-text">총 0건</span>
+      </div>
+
+      <div id="activityListContainer" class="activity-list"></div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="portalToast" class="portal-toast" hidden></div>
+
+  <script src="assets/lumie-bridge.js"></script>
+  <script src="assets/lumie-portal.js"></script>
+</body>
+</html>

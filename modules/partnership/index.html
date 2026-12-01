@@ -1,0 +1,3584 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>동업 자금 · 배당 · 지출 관리</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../../assets/lumie-bridge.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .month-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+    .month-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .month-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .month-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+  <div class="flex min-h-screen">
+    <!-- 왼쪽 세로 사이드바 -->
+    <aside class="w-64 bg-white border-r border-slate-200 flex flex-col shrink-0 sticky top-0 h-screen">
+      <div class="p-6 border-b border-slate-100">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Partnership Ledger</p>
+        <h1 class="text-lg font-bold text-slate-900 mt-1">동업 자금 관리</h1>
+        <p class="text-xs text-slate-500 mt-1">지분율 25% : 50% : 25%</p>
+        <div class="mt-3 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#fdf6e4] border border-[#eadbc1] text-xs">
+          <span class="font-bold text-[#463329]">👤 작업자: <strong id="partnership-active-author">신인수</strong></span>
+          <span class="text-[10px] font-semibold text-[#b86439]">자동연동</span>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-4 space-y-6 overflow-y-auto">
+        <div>
+          <p class="px-3 text-xs font-semibold text-slate-400 mb-2">회사 전체</p>
+          <div class="space-y-1">
+            <button
+              onclick="selectPage('overview')"
+              id="nav-overview"
+              class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <span>회사 대시보드</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">전체</span>
+            </button>
+            <button
+              onclick="selectPage('ledger')"
+              id="nav-ledger"
+              class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <span>전체 입출금 내역</span>
+              <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600">통합</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <p class="px-3 text-xs font-semibold text-slate-400 mb-2">동업자별 페이지</p>
+          <div id="partner-nav-list" class="space-y-1"></div>
+        </div>
+      </nav>
+
+      <!-- 데이터 백업 / 복원 -->
+      <div class="p-4 border-t border-slate-100 space-y-2">
+        <div class="flex gap-2">
+          <button
+            onclick="exportData()"
+            class="flex-1 text-xs py-2 px-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+          >
+            백업 저장
+          </button>
+          <label
+            class="flex-1 text-xs py-2 px-2.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition text-center cursor-pointer"
+          >
+            불러오기
+            <input type="file" accept=".json" onchange="importData(event)" class="hidden" />
+          </label>
+        </div>
+        <button
+          onclick="resetAllData()"
+          class="w-full text-xs py-1.5 text-slate-400 hover:text-rose-500 transition"
+        >
+          전체 데이터 초기화
+        </button>
+      </div>
+    </aside>
+
+    <!-- 오른쪽 메인 콘텐츠 -->
+    <main class="flex-1 p-8 max-w-6xl mx-auto w-full min-w-0">
+      <!-- 1. 회사 전체 대시보드 -->
+      <section id="page-overview" class="space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-900">회사 전체 자금 현황</h2>
+            <p class="text-sm text-slate-500 mt-0.5">사내 유보금, 배당 자동 계산, 회사 지출 및 개인 선지출 정산 입금을 관리합니다.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="overview-month-select" class="text-xs font-medium text-slate-500">조회 월:</label>
+            <select
+              id="overview-month-select"
+              onchange="setPageMonth('overview', this.value)"
+              class="text-sm border border-slate-200 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 tabular-nums"
+            ></select>
+            <button
+              onclick="setPageMonth('overview', '')"
+              class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
+            >
+              전체기간
+            </button>
+          </div>
+        </div>
+
+        <!-- 회사 대시보드 월별 스크롤 바 -->
+        <div class="bg-white px-4 py-3 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-400 shrink-0">월별 이동</span>
+            <button
+              type="button"
+              onclick="scrollMonthBar('overview', -220)"
+              class="w-7 h-7 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center shrink-0 text-sm"
+              title="왼쪽으로 스크롤"
+            >
+              ‹
+            </button>
+            <div id="overview-month-scroll" class="month-scroll flex items-center gap-1.5 overflow-x-auto pb-1 flex-1"></div>
+            <button
+              type="button"
+              onclick="scrollMonthBar('overview', 220)"
+              class="w-7 h-7 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center shrink-0 text-sm"
+              title="오른쪽으로 스크롤"
+            >
+              ›
+            </button>
+          </div>
+        </div>
+
+        <!-- 상단: 사내 유보금 & 핵심 지표 -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm md:col-span-2">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500">회사 총 사내 유보금 (기초/입금 설정)</p>
+              <div class="flex items-center gap-3">
+                <button
+                  onclick="toggleDepositForm()"
+                  class="text-xs font-medium text-emerald-600 hover:underline"
+                >
+                  + 유보금 입금
+                </button>
+                <button
+                  onclick="toggleReserveEdit()"
+                  class="text-xs font-medium text-blue-600 hover:underline"
+                >
+                  금액 수정
+                </button>
+              </div>
+            </div>
+
+            <div id="reserve-display-area" class="mt-2">
+              <p id="kpi-base-reserve" class="text-2xl font-bold text-slate-900 tabular-nums">0원</p>
+              <p class="text-xs text-slate-500 mt-1">
+                지출·배당 차감 후 잔여 유보금:
+                <span id="kpi-remaining-reserve" class="font-bold text-blue-600 tabular-nums">0원</span>
+                <span class="mx-1 text-slate-300">|</span>
+                실제 통장 잔액:
+                <span id="kpi-cash-balance" class="font-bold text-slate-700 tabular-nums">0원</span>
+              </p>
+              <p id="kpi-reserve-breakdown" class="text-[11px] text-slate-400 mt-1 tabular-nums">
+                기초 유보금 0원 + 추가 입금 0원
+              </p>
+            </div>
+
+            <!-- 기초 유보금 인라인 수정 폼 -->
+            <form id="reserve-edit-area" onsubmit="saveBaseReserve(event)" class="hidden mt-3 space-y-2">
+              <label class="block text-xs text-slate-500">기초 유보금 (원)</label>
+              <div class="flex gap-2">
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  id="base-reserve-input"
+                  oninput="formatMoneyInput(this)"
+                  placeholder="예: 50,000,000"
+                  class="flex-1 text-sm border border-slate-300 rounded-lg px-3 py-1.5 tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-900"
+                  required
+                />
+                <button
+                  type="submit"
+                  class="text-xs px-3 py-1.5 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800"
+                >
+                  저장
+                </button>
+                <button
+                  type="button"
+                  onclick="toggleReserveEdit(false)"
+                  class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                >
+                  취소
+                </button>
+              </div>
+            </form>
+
+            <!-- 추가 유보금 입금 폼 -->
+            <form id="reserve-deposit-area" onsubmit="addReserveDeposit(event)" class="hidden mt-3 pt-3 border-t border-slate-100 space-y-2">
+              <p class="text-xs font-semibold text-emerald-700">유보금 추가 입금 (매출·출자 등)</p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="date"
+                  id="deposit-date"
+                  class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  required
+                />
+                <input
+                  type="text"
+                  id="deposit-memo"
+                  placeholder="입금 내용 (예: 12월 매출)"
+                  class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  required
+                />
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  id="deposit-amount"
+                  oninput="formatMoneyInput(this)"
+                  placeholder="금액 (원)"
+                  class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  required
+                />
+              </div>
+              <div class="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onclick="toggleDepositForm(false)"
+                  class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  class="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-medium hover:bg-emerald-700"
+                >
+                  입금 기록
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500">총 회사 지출</p>
+              <span id="kpi-expense-period-badge" class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500">전체</span>
+            </div>
+            <p id="kpi-total-expense" class="text-2xl font-bold text-rose-600 mt-2 tabular-nums">0원</p>
+            <p id="kpi-expense-meta" class="text-xs text-slate-500 mt-1 tabular-nums">0건 · 미정산 잔액 0원</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500">총 배당 지급액</p>
+              <span id="kpi-dividend-period-badge" class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500">전체</span>
+            </div>
+            <p id="kpi-total-dividend" class="text-2xl font-bold text-emerald-600 mt-2 tabular-nums">0원</p>
+            <p id="kpi-dividend-meta" class="text-xs text-slate-500 mt-1 tabular-nums">0회 배당 실행</p>
+          </div>
+        </div>
+
+        <!-- 동업자별 지분 및 요약 카드 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="overview-partner-cards"></div>
+
+        <!-- 중단 2열: 배당 자동 계산기 & 유보금 입금 내역 -->
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+          <!-- 배당 자동 계산 및 실행 -->
+          <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm lg:col-span-3 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">배당 자동 계산 및 실행</h3>
+                <p class="text-xs text-slate-500 mt-0.5">배당 총액을 입력하면 지분율(25% : 50% : 25%)에 따라 자동 분배됩니다.</p>
+              </div>
+              <button
+                type="button"
+                onclick="fillRemainingToDividend()"
+                class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition"
+              >
+                잔여 유보금 전액 입력
+              </button>
+            </div>
+
+            <form onsubmit="createDividend(event)" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">배당일</label>
+                  <input
+                    type="date"
+                    id="dividend-date"
+                    class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                    required
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">배당 총액 (원)</label>
+                  <input
+                    type="text"
+                    inputmode="numeric"
+                    id="dividend-amount"
+                    oninput="formatMoneyInput(this); updateDividendPreview();"
+                    placeholder="예: 10,000,000"
+                    class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-900"
+                    required
+                  />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-slate-600 mb-1">메모 / 회차</label>
+                  <input
+                    type="text"
+                    id="dividend-memo"
+                    placeholder="예: 12월 정기 배당"
+                    class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-900"
+                  />
+                </div>
+              </div>
+
+              <!-- 자동 분배 미리보기 -->
+              <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+                <div class="flex items-center justify-between mb-2.5">
+                  <span class="text-xs font-semibold text-slate-600">동업자별 배당금 미리보기</span>
+                  <span id="dividend-preview-warning" class="text-xs font-medium text-amber-600 hidden"></span>
+                </div>
+                <div id="dividend-preview-grid" class="grid grid-cols-3 gap-3"></div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="dividend-mark-paid"
+                    checked
+                    class="rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                  />
+                  <span>배당 실행과 동시에 전원 지급 완료 처리</span>
+                </label>
+                <button
+                  type="submit"
+                  class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition"
+                >
+                  배당 실행 및 기록
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 유보금 추가 입금 내역 -->
+          <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm lg:col-span-2 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">유보금 입금 내역</h3>
+                <p class="text-xs text-slate-500 mt-0.5">기초 유보금 외 추가 입금 기록</p>
+              </div>
+              <span id="deposit-total-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 tabular-nums">
+                0원
+              </span>
+            </div>
+            <div id="deposit-list" class="flex-1 overflow-y-auto max-h-64 divide-y divide-slate-100"></div>
+          </div>
+        </div>
+
+        <!-- 회사 → 개인 정산 입금 (선지출 메워주기) -->
+        <div id="overview-reimburse-section" class="bg-white rounded-xl border border-blue-200 shadow-sm overflow-hidden">
+          <div class="p-6 border-b border-slate-100 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-bold text-slate-900">회사 → 개인 정산 입금 (선지출 메워주기)</h3>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">정산칸</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">개인이 먼저 지출한 회사 경비를 회사가 개인 계좌로 입금(송금)해 준 내역을 기록합니다.</p>
+              </div>
+              <span id="reimburse-history-summary" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 tabular-nums">
+                정산 입금 0원
+              </span>
+            </div>
+
+            <!-- 동업자별 미정산 잔액 빠른 선택 카드 -->
+            <div id="overview-reimburse-status" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+
+            <!-- 정산 입금 등록 폼 -->
+            <form onsubmit="addOverviewReimbursement(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 bg-blue-50/50 p-4 rounded-xl border border-blue-100">
+              <input
+                type="date"
+                id="reimburse-date"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                required
+              />
+              <select
+                id="reimburse-partner"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="shin">신인수 에게 입금</option>
+                <option value="moon">김문철 에게 입금</option>
+                <option value="eun">김은순 에게 입금</option>
+              </select>
+              <input
+                type="text"
+                id="reimburse-memo"
+                placeholder="정산 내용 (예: 선지출 정산 입금)"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 lg:col-span-2"
+              />
+              <div class="flex gap-1.5">
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  id="reimburse-amount"
+                  oninput="formatMoneyInput(this)"
+                  placeholder="입금액 (원)"
+                  class="w-full min-w-0 text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  required
+                />
+                <button
+                  type="button"
+                  onclick="fillOverviewReimburseFull()"
+                  class="shrink-0 text-xs px-2.5 py-2 rounded-lg border border-blue-200 bg-white text-blue-700 font-medium hover:bg-blue-50 transition"
+                  title="선택한 동업자의 미정산 선지출 전액 입력"
+                >
+                  전액
+                </button>
+              </div>
+              <button
+                type="submit"
+                class="text-sm px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition"
+              >
+                정산 입금 등록
+              </button>
+            </form>
+          </div>
+
+          <!-- 정산 입금 이력 테이블 -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3 font-semibold">입금일</th>
+                  <th class="px-5 py-3 font-semibold">받는 동업자</th>
+                  <th class="px-5 py-3 font-semibold">정산 내용</th>
+                  <th class="px-5 py-3 font-semibold text-right">회사 입금액</th>
+                  <th class="px-5 py-3 font-semibold text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody id="reimburse-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 배당 실행 이력 -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">배당 실행 이력</h3>
+              <p class="text-xs text-slate-500 mt-0.5">각 동업자 지급 뱃지를 클릭해 지급 완료 상태를 변경할 수 있습니다.</p>
+            </div>
+            <span id="dividend-history-count" class="text-xs text-slate-500 tabular-nums">0건</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3 font-semibold">배당일</th>
+                  <th class="px-5 py-3 font-semibold">내용</th>
+                  <th class="px-5 py-3 font-semibold text-right">총 배당액</th>
+                  <th class="px-5 py-3 font-semibold text-right">신인수 (25%)</th>
+                  <th class="px-5 py-3 font-semibold text-right">김문철 (50%)</th>
+                  <th class="px-5 py-3 font-semibold text-right">김은순 (25%)</th>
+                  <th class="px-5 py-3 font-semibold text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody id="dividend-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 회사 지출 등록 및 내역 -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-6 border-b border-slate-100 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">회사 지출 관리</h3>
+                <p class="text-xs text-slate-500 mt-0.5">회사 계좌 지출 및 동업자 개인 선지출(대납)을 기록합니다. 선지출 정산은 위 정산칸에서 입금 등록하거나 각 행의 '정산 입력'을 누르세요.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <select
+                  id="expense-category-filter"
+                  onchange="renderOverview()"
+                  class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                >
+                  <option value="all">전체 분류</option>
+                  <option value="공장 임가공비">공장 임가공비</option>
+                  <option value="원단 결제">원단 결제</option>
+                  <option value="부자제 결제">부자제 결제</option>
+                  <option value="항공비">항공비</option>
+                  <option value="숙박비">숙박비</option>
+                  <option value="부식비">부식비</option>
+                  <option value="기타">기타</option>
+                </select>
+                <select
+                  id="expense-payer-filter"
+                  onchange="renderOverview()"
+                  class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                >
+                  <option value="all">전체 결제자</option>
+                  <option value="company">회사 계좌</option>
+                  <option value="shin">신인수 선지출</option>
+                  <option value="moon">김문철 선지출</option>
+                  <option value="eun">김은순 선지출</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 지출 등록 폼 -->
+            <form onsubmit="addExpense(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+              <input
+                type="date"
+                id="expense-date"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                required
+              />
+              <select
+                id="expense-category"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+              >
+                <option value="공장 임가공비">공장 임가공비</option>
+                <option value="원단 결제">원단 결제</option>
+                <option value="부자제 결제">부자제 결제</option>
+                <option value="항공비">항공비</option>
+                <option value="숙박비">숙박비</option>
+                <option value="부식비">부식비</option>
+                <option value="기타">기타</option>
+              </select>
+              <input
+                type="text"
+                id="expense-title"
+                placeholder="지출 내용"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                required
+              />
+              <input
+                type="text"
+                inputmode="numeric"
+                id="expense-amount"
+                oninput="formatMoneyInput(this)"
+                placeholder="금액 (원)"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-900"
+                required
+              />
+              <select
+                id="expense-payer"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+              >
+                <option value="company">회사 계좌</option>
+                <option value="shin">신인수 선지출</option>
+                <option value="moon">김문철 선지출</option>
+                <option value="eun">김은순 선지출</option>
+              </select>
+              <button
+                type="submit"
+                class="text-sm px-4 py-2 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800 transition"
+              >
+                지출 등록
+              </button>
+            </form>
+          </div>
+
+          <!-- 지출 테이블 -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3 font-semibold">날짜</th>
+                  <th class="px-5 py-3 font-semibold">분류</th>
+                  <th class="px-5 py-3 font-semibold">내용</th>
+                  <th class="px-5 py-3 font-semibold">결제 구분</th>
+                  <th class="px-5 py-3 font-semibold text-right">금액</th>
+                  <th class="px-5 py-3 font-semibold text-center">정산 상태</th>
+                  <th class="px-5 py-3 font-semibold text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody id="expense-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 회사 전체 입출금 내역 페이지 -->
+      <section id="page-ledger" class="hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-900">회사 전체 입출금 내역</h2>
+            <p class="text-sm text-slate-500 mt-0.5">유보금 입금, 회사 계좌 지출, 개인 정산 입금, 배당 지급 내역을 실제 통장 잔액 기준으로 확인합니다.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="ledger-month-select" class="text-xs font-medium text-slate-500">조회 월:</label>
+            <select
+              id="ledger-month-select"
+              onchange="setPageMonth('ledger', this.value)"
+              class="text-sm border border-slate-200 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 tabular-nums"
+            ></select>
+            <button
+              onclick="setPageMonth('ledger', '')"
+              class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
+            >
+              전체기간
+            </button>
+          </div>
+        </div>
+
+        <!-- 전체 입출금 내역 월별 스크롤 바 -->
+        <div class="bg-white px-4 py-3 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-400 shrink-0">월별 이동</span>
+            <button
+              type="button"
+              onclick="scrollMonthBar('ledger', -220)"
+              class="w-7 h-7 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center shrink-0 text-sm"
+              title="왼쪽으로 스크롤"
+            >
+              ‹
+            </button>
+            <div id="ledger-month-scroll" class="month-scroll flex items-center gap-1.5 overflow-x-auto pb-1 flex-1"></div>
+            <button
+              type="button"
+              onclick="scrollMonthBar('ledger', 220)"
+              class="w-7 h-7 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center shrink-0 text-sm"
+              title="오른쪽으로 스크롤"
+            >
+              ›
+            </button>
+          </div>
+        </div>
+
+        <!-- 전체 입출금 KPI 4카드 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500">기간 총 입금</p>
+              <span id="ledger-period-badge-in" class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500">전체</span>
+            </div>
+            <p id="ledger-kpi-in" class="text-2xl font-bold text-emerald-600 mt-2 tabular-nums">0원</p>
+            <p id="ledger-kpi-in-sub" class="text-xs text-slate-500 mt-1 tabular-nums">0건 입금</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-500">기간 회사통장 출금</p>
+              <span id="ledger-period-badge-out" class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500">전체</span>
+            </div>
+            <p id="ledger-kpi-out" class="text-2xl font-bold text-rose-600 mt-2 tabular-nums">0원</p>
+            <p id="ledger-kpi-out-sub" class="text-xs text-slate-500 mt-1 tabular-nums">직지출 0원 · 정산 0원 · 배당 0원</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">기간 순증감 (통장 기준)</p>
+            <p id="ledger-kpi-net" class="text-2xl font-bold text-slate-900 mt-2 tabular-nums">0원</p>
+            <p id="ledger-kpi-count" class="text-xs text-slate-500 mt-1 tabular-nums">총 0건 거래</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">현재 회사 통장 잔액</p>
+            <p id="ledger-kpi-balance" class="text-2xl font-bold text-blue-600 mt-2 tabular-nums">0원</p>
+            <p id="ledger-kpi-base" class="text-xs text-slate-500 mt-1 tabular-nums">잔여 유보금 0원 · 미정산 0원</p>
+          </div>
+        </div>
+
+        <!-- 통합 입출금 내역 테이블 -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">통합 입출금 원장</h3>
+              <p class="text-xs text-slate-500 mt-0.5">개인 선지출은 '개인 대납'으로 표시되며, 실제 회사가 개인에게 정산 입금할 때 회사 통장에서 출금 처리됩니다.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select
+                id="ledger-type-filter"
+                onchange="renderLedgerPage()"
+                class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+              >
+                <option value="all">전체 구분</option>
+                <option value="deposit">입금 (유보금)</option>
+                <option value="expense">회사 지출 (직결제/선지출)</option>
+                <option value="reimbursement">출금 (개인 정산 입금)</option>
+                <option value="dividend">출금 (배당 지급)</option>
+              </select>
+              <select
+                id="ledger-category-filter"
+                onchange="renderLedgerPage()"
+                class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+              >
+                <option value="all">전체 지출 분류</option>
+                <option value="공장 임가공비">공장 임가공비</option>
+                <option value="원단 결제">원단 결제</option>
+                <option value="부자제 결제">부자제 결제</option>
+                <option value="항공비">항공비</option>
+                <option value="숙박비">숙박비</option>
+                <option value="부식비">부식비</option>
+                <option value="기타">기타</option>
+              </select>
+              <input
+                type="text"
+                id="ledger-search-input"
+                oninput="renderLedgerPage()"
+                placeholder="내용·결제자 검색"
+                class="text-xs border border-slate-200 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 w-44"
+              />
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3 font-semibold">날짜</th>
+                  <th class="px-5 py-3 font-semibold">구분</th>
+                  <th class="px-5 py-3 font-semibold">분류 / 결제처</th>
+                  <th class="px-5 py-3 font-semibold">내용</th>
+                  <th class="px-5 py-3 font-semibold text-right">입금 (+)</th>
+                  <th class="px-5 py-3 font-semibold text-right">출금 (-)</th>
+                  <th class="px-5 py-3 font-semibold text-right">통장 누적 잔액</th>
+                  <th class="px-5 py-3 font-semibold text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. 동업자별 상세 페이지 -->
+      <section id="page-partner" class="hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div id="partner-avatar" class="w-12 h-12 rounded-2xl flex items-center justify-center text-lg font-bold"></div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 id="partner-page-name" class="text-2xl font-bold text-slate-900">동업자</h2>
+                <span id="partner-page-share" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-900 text-white">0%</span>
+              </div>
+              <p class="text-sm text-slate-500 mt-0.5">개인 배당 수령 내역, 회사 경비 선지출, 회사 정산 입금 및 개인 자금 기록을 관리합니다.</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="partner-month-select" class="text-xs font-medium text-slate-500">조회 월:</label>
+            <select
+              id="partner-month-select"
+              onchange="setPageMonth('partner', this.value)"
+              class="text-sm border border-slate-200 rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900 tabular-nums"
+            ></select>
+            <button
+              onclick="setPageMonth('partner', '')"
+              class="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
+            >
+              전체기간
+            </button>
+          </div>
+        </div>
+
+        <!-- 동업자 페이지 월별 스크롤 바 -->
+        <div class="bg-white px-4 py-3 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-400 shrink-0">월별 이동</span>
+            <button
+              type="button"
+              onclick="scrollMonthBar('partner', -220)"
+              class="w-7 h-7 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center shrink-0 text-sm"
+              title="왼쪽으로 스크롤"
+            >
+              ‹
+            </button>
+            <div id="partner-month-scroll" class="month-scroll flex items-center gap-1.5 overflow-x-auto pb-1 flex-1"></div>
+            <button
+              type="button"
+              onclick="scrollMonthBar('partner', 220)"
+              class="w-7 h-7 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 flex items-center justify-center shrink-0 text-sm"
+              title="오른쪽으로 스크롤"
+            >
+              ›
+            </button>
+          </div>
+        </div>
+
+        <!-- 동업자 KPI 4카드 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">배당 수령액</p>
+            <p id="partner-kpi-dividend" class="text-2xl font-bold text-emerald-600 mt-2 tabular-nums">0원</p>
+            <p id="partner-kpi-dividend-sub" class="text-xs text-slate-500 mt-1 tabular-nums">미지급 0원</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">경비 선지출 / 정산 입금</p>
+            <p id="partner-kpi-advance" class="text-2xl font-bold text-amber-600 mt-2 tabular-nums">0원</p>
+            <p id="partner-kpi-advance-sub" class="text-xs text-slate-500 mt-1 tabular-nums">정산 받음 0원 · 남은 잔액 0원</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">출자 / 가불 순액</p>
+            <p id="partner-kpi-personal" class="text-2xl font-bold text-slate-900 mt-2 tabular-nums">0원</p>
+            <p id="partner-kpi-personal-sub" class="text-xs text-slate-500 mt-1 tabular-nums">출자 0원 · 가불 0원</p>
+          </div>
+
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+            <p class="text-xs font-semibold text-slate-500">회사에서 받을 총액</p>
+            <p id="partner-kpi-payable" class="text-2xl font-bold text-blue-600 mt-2 tabular-nums">0원</p>
+            <p class="text-[11px] text-slate-400 mt-1">미지급 배당 + 미정산 선지출 잔액</p>
+          </div>
+        </div>
+
+        <!-- 1) 회사 → 개인 정산 입금 (선지출 메워주기) -->
+        <div id="partner-reimburse-section" class="bg-white rounded-xl border border-blue-200 shadow-sm overflow-hidden">
+          <div class="p-6 border-b border-slate-100 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 id="partner-reimburse-heading" class="text-base font-bold text-slate-900">회사 → 개인 정산 입금 (선지출 메워주기)</h3>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">정산칸</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">개인이 먼저 지출한 금액을 회사가 입금해 줄 때 여기에 날짜와 금액을 기록하세요.</p>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="text-slate-500">아직 받을 선지출 잔액:</span>
+                <span id="partner-unsettled-badge" class="font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 tabular-nums">0원</span>
+              </div>
+            </div>
+
+            <form onsubmit="addPartnerReimbursement(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-blue-50/50 p-4 rounded-xl border border-blue-100">
+              <input
+                type="date"
+                id="partner-reimburse-date"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                required
+              />
+              <input
+                type="text"
+                id="partner-reimburse-memo"
+                placeholder="입금 내용 (예: 선지출 정산 입금)"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 lg:col-span-2"
+              />
+              <div class="flex gap-1.5">
+                <input
+                  type="text"
+                  inputmode="numeric"
+                  id="partner-reimburse-amount"
+                  oninput="formatMoneyInput(this)"
+                  placeholder="회사 입금액 (원)"
+                  class="w-full min-w-0 text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white tabular-nums focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  required
+                />
+                <button
+                  type="button"
+                  onclick="fillPartnerReimburseFull()"
+                  class="shrink-0 text-xs px-2.5 py-2 rounded-lg border border-blue-200 bg-white text-blue-700 font-medium hover:bg-blue-50 transition"
+                  title="남은 미정산 선지출 전액 입력"
+                >
+                  전액
+                </button>
+              </div>
+              <button
+                type="submit"
+                class="text-sm px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition"
+              >
+                정산 입금 등록
+              </button>
+            </form>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3 font-semibold">입금일</th>
+                  <th class="px-5 py-3 font-semibold">정산 내용</th>
+                  <th class="px-5 py-3 font-semibold text-right">회사 입금액</th>
+                  <th class="px-5 py-3 font-semibold text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody id="partner-reimburse-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 2) 개인 선지출 (회사 경비 대납) 내역 -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-6 border-b border-slate-100 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">개인 선지출 (회사 경비 대납) 내역</h3>
+                <p class="text-xs text-slate-500 mt-0.5">여기서 등록한 선지출은 회사 전체 지출 내역에도 자동 반영되며, 위 정산 입금에 따라 정산 상태가 자동 갱신됩니다.</p>
+              </div>
+              <span id="partner-advance-count" class="text-xs text-slate-500 tabular-nums">0건</span>
+            </div>
+
+            <form onsubmit="addPartnerAdvance(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+              <input
+                type="date"
+                id="partner-advance-date"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                required
+              />
+              <select
+                id="partner-advance-category"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+              >
+                <option value="공장 임가공비">공장 임가공비</option>
+                <option value="원단 결제">원단 결제</option>
+                <option value="부자제 결제">부자제 결제</option>
+                <option value="항공비">항공비</option>
+                <option value="숙박비">숙박비</option>
+                <option value="부식비">부식비</option>
+                <option value="기타">기타</option>
+              </select>
+              <input
+                type="text"
+                id="partner-advance-title"
+                placeholder="선지출 내용"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                required
+              />
+              <input
+                type="text"
+                inputmode="numeric"
+                id="partner-advance-amount"
+                oninput="formatMoneyInput(this)"
+                placeholder="금액 (원)"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-900"
+                required
+              />
+              <button
+                type="submit"
+                class="text-sm px-4 py-2 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800 transition"
+              >
+                선지출 등록
+              </button>
+            </form>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3 font-semibold">날짜</th>
+                  <th class="px-5 py-3 font-semibold">분류</th>
+                  <th class="px-5 py-3 font-semibold">내용</th>
+                  <th class="px-5 py-3 font-semibold text-right">금액</th>
+                  <th class="px-5 py-3 font-semibold text-center">정산 상태</th>
+                  <th class="px-5 py-3 font-semibold text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody id="partner-advance-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 3) 동업자 배당 수령 내역 -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">배당 수령 내역</h3>
+              <p class="text-xs text-slate-500 mt-0.5">회사 대시보드에서 실행된 배당이 지분율에 따라 자동 반영됩니다.</p>
+            </div>
+            <span id="partner-dividend-count" class="text-xs text-slate-500 tabular-nums">0건</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3 font-semibold">배당일</th>
+                  <th class="px-5 py-3 font-semibold">내용</th>
+                  <th class="px-5 py-3 font-semibold text-right">회사 총 배당액</th>
+                  <th class="px-5 py-3 font-semibold text-right">본인 배당액</th>
+                  <th class="px-5 py-3 font-semibold text-center">지급 상태</th>
+                </tr>
+              </thead>
+              <tbody id="partner-dividend-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 4) 동업자 개인 출자 / 가불 / 기타 자금 기록 -->
+        <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-6 border-b border-slate-100 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">개인 출자 · 가불 · 기타 자금 기록</h3>
+                <p class="text-xs text-slate-500 mt-0.5">초기/추가 출자금, 개인 가불(선인출), 별도 정산 메모를 관리합니다.</p>
+              </div>
+              <span id="partner-personal-count" class="text-xs text-slate-500 tabular-nums">0건</span>
+            </div>
+
+            <form onsubmit="addPersonalRecord(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+              <input
+                type="date"
+                id="personal-date"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                required
+              />
+              <select
+                id="personal-type"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+              >
+                <option value="contribution">출자금 (+)</option>
+                <option value="withdrawal">가불 / 선인출 (-)</option>
+                <option value="note">기타 정산 메모</option>
+              </select>
+              <input
+                type="text"
+                id="personal-memo"
+                placeholder="내용 / 메모"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
+                required
+              />
+              <input
+                type="text"
+                inputmode="numeric"
+                id="personal-amount"
+                oninput="formatMoneyInput(this)"
+                placeholder="금액 (원)"
+                class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-900"
+                required
+              />
+              <button
+                type="submit"
+                class="text-sm px-4 py-2 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800 transition"
+              >
+                기록 추가
+              </button>
+            </form>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3 font-semibold">날짜</th>
+                  <th class="px-5 py-3 font-semibold">구분</th>
+                  <th class="px-5 py-3 font-semibold">내용</th>
+                  <th class="px-5 py-3 font-semibold text-right">금액</th>
+                  <th class="px-5 py-3 font-semibold text-center">관리</th>
+                </tr>
+              </thead>
+              <tbody id="partner-personal-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 중요 작업 및 금액 재확인 모달 -->
+  <div
+    id="confirm-modal"
+    onclick="handleConfirmBackdropClick(event)"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
+  >
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+      <div id="confirm-modal-header" class="px-6 pt-6 pb-4 border-b border-slate-100">
+        <div class="flex items-start gap-3">
+          <div id="confirm-modal-icon" class="w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold shrink-0">
+            ?
+          </div>
+          <div class="min-w-0">
+            <h3 id="confirm-modal-title" class="text-base font-bold text-slate-900">내용을 다시 확인해 주세요</h3>
+            <p id="confirm-modal-subtitle" class="text-xs text-slate-500 mt-0.5"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 space-y-4">
+        <!-- 강조 금액 박스 -->
+        <div id="confirm-modal-amount-box" class="hidden rounded-xl p-4 border text-center">
+          <p id="confirm-modal-amount-label" class="text-xs font-medium text-slate-500">확인 금액</p>
+          <p id="confirm-modal-amount-value" class="text-2xl font-bold mt-1 tabular-nums"></p>
+          <p id="confirm-modal-amount-korean" class="text-xs font-semibold mt-1"></p>
+        </div>
+
+        <!-- 세부 항목 요약 -->
+        <div id="confirm-modal-details" class="hidden bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 space-y-2 text-xs"></div>
+
+        <!-- 주의/경고 배너 -->
+        <div id="confirm-modal-warning" class="hidden rounded-xl px-3.5 py-2.5 bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium leading-relaxed"></div>
+
+        <!-- 2중 확인 문구 입력 (전체 초기화 등) -->
+        <div id="confirm-modal-keyword-box" class="hidden space-y-1.5">
+          <label id="confirm-modal-keyword-label" class="block text-xs font-semibold text-rose-700"></label>
+          <input
+            type="text"
+            id="confirm-modal-keyword-input"
+            oninput="updateConfirmKeywordState()"
+            class="w-full text-sm border border-rose-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-500"
+            autocomplete="off"
+          />
+        </div>
+      </div>
+
+      <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button
+          type="button"
+          id="confirm-modal-cancel-btn"
+          onclick="resolveConfirmModal(false)"
+          class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-100 transition"
+        >
+          취소 (다시 확인)
+        </button>
+        <button
+          type="button"
+          id="confirm-modal-ok-btn"
+          onclick="resolveConfirmModal(true)"
+          class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          확인 및 반영
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div
+    id="toast"
+    class="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-sm font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"
+  ></div>
+
+  <script>
+    const STORAGE_KEY = 'partnership_ledger_v1';
+
+    // 회사 지출 분류 목록 (지정된 순서 고정)
+    const EXPENSE_CATEGORIES = [
+      '공장 임가공비',
+      '원단 결제',
+      '부자제 결제',
+      '항공비',
+      '숙박비',
+      '부식비',
+      '기타'
+    ];
+
+    // 동업자 고정 설정 (25% : 50% : 25%)
+    const PARTNERS = [
+      {
+        id: 'shin',
+        name: '신인수',
+        share: 25,
+        ratio: 0.25,
+        badgeBg: 'bg-blue-50 text-blue-700',
+        avatarBg: 'bg-blue-100 text-blue-700',
+        accentText: 'text-blue-600'
+      },
+      {
+        id: 'moon',
+        name: '김문철',
+        share: 50,
+        ratio: 0.5,
+        badgeBg: 'bg-indigo-50 text-indigo-700',
+        avatarBg: 'bg-indigo-100 text-indigo-700',
+        accentText: 'text-indigo-600'
+      },
+      {
+        id: 'eun',
+        name: '김은순',
+        share: 25,
+        ratio: 0.25,
+        badgeBg: 'bg-emerald-50 text-emerald-700',
+        avatarBg: 'bg-emerald-100 text-emerald-700',
+        accentText: 'text-emerald-600'
+      }
+    ];
+
+    function createEmptyState() {
+      return {
+        baseReserve: 0,
+        reserveDeposits: [], // { id, date, memo, amount }
+        dividends: [],       // { id, date, memo, totalAmount, splits: { shin, moon, eun }, paid: { shin, moon, eun } }
+        expenses: [],        // { id, date, category, title, amount, payer }
+        reimbursements: [],  // { id, partnerId, date, memo, amount } - 회사 -> 개인 선지출 정산 입금
+        personalRecords: []  // { id, partnerId, date, type, memo, amount }
+      };
+    }
+
+    let state = loadState();
+    let currentPage = 'overview'; // 'overview' | 'ledger' | 'shin' | 'moon' | 'eun'
+    let monthFilters = {
+      overview: '',
+      ledger: '',
+      partner: ''
+    };
+    let toastTimer = null;
+
+    // ==================== 유틸리티 ====================
+    function normalizeState(parsed) {
+      const expenses = Array.isArray(parsed.expenses) ? parsed.expenses : [];
+      let reimbursements = Array.isArray(parsed.reimbursements) ? parsed.reimbursements : null;
+
+      // 구버전 데이터(reimbursements 필드가 없던 버전)에서 이미 정산완료 체크된 선지출이 있으면 자동 변환
+      if (reimbursements === null) {
+        reimbursements = [];
+        expenses.forEach(exp => {
+          if (exp.payer && exp.payer !== 'company' && exp.settled) {
+            reimbursements.push({
+              id: generateId('reimb'),
+              partnerId: exp.payer,
+              date: exp.date || getTodayString(),
+              memo: `${exp.title || '선지출'} 정산 입금 (기존 내역)`,
+              amount: Number(exp.amount) || 0
+            });
+          }
+        });
+      }
+
+      return {
+        baseReserve: Number(parsed.baseReserve) || 0,
+        reserveDeposits: Array.isArray(parsed.reserveDeposits) ? parsed.reserveDeposits : [],
+        dividends: Array.isArray(parsed.dividends) ? parsed.dividends : [],
+        expenses,
+        reimbursements,
+        personalRecords: Array.isArray(parsed.personalRecords) ? parsed.personalRecords : []
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createEmptyState();
+        return normalizeState(JSON.parse(raw));
+      } catch (e) {
+        console.error('데이터 로드 실패:', e);
+        return createEmptyState();
+      }
+    }
+
+    function getActiveOperator() {
+      return window.LumieBridge?.getActiveAuthor?.() || '신인수';
+    }
+
+    function renderAuthorChip(author) {
+      const name = author || '신인수';
+      return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#fdf0e8] text-[#944c27] border border-[#f0cbb4] ml-1.5 align-middle">👤 ${escapeHtml(name)}</span>`;
+    }
+
+    function updateOperatorBanner() {
+      const el = document.getElementById('partnership-active-author');
+      if (el) el.textContent = getActiveOperator();
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      try {
+        window.LumieBridge?.broadcast({ type: 'lumie:partnership-updated', reason: 'partnership-saved' });
+      } catch {}
+    }
+
+    function generateId(prefix) {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function getTodayString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatWon(amount) {
+      const num = Math.round(Number(amount) || 0);
+      return `${num.toLocaleString('ko-KR')}원`;
+    }
+
+    // 숫자 오타(0 개수 실수) 방지를 위한 한글 단위 표기 (예: 12,500,000 -> 1,250만원)
+    function formatKoreanUnit(amount) {
+      const num = Math.round(Number(amount) || 0);
+      if (num === 0) return '0원';
+      const sign = num < 0 ? '-' : '';
+      let abs = Math.abs(num);
+      const jo = Math.floor(abs / 1e12);
+      abs %= 1e12;
+      const eok = Math.floor(abs / 1e8);
+      abs %= 1e8;
+      const man = Math.floor(abs / 1e4);
+      abs %= 1e4;
+      const won = abs;
+
+      const parts = [];
+      if (jo > 0) parts.push(`${jo.toLocaleString('ko-KR')}조`);
+      if (eok > 0) parts.push(`${eok.toLocaleString('ko-KR')}억`);
+      if (man > 0) parts.push(`${man.toLocaleString('ko-KR')}만`);
+      if (won > 0) parts.push(`${won.toLocaleString('ko-KR')}`);
+      return `${sign}${parts.join(' ')}원`;
+    }
+
+    function formatWonWithKorean(amount) {
+      const num = Math.round(Number(amount) || 0);
+      if (Math.abs(num) < 10000) return formatWon(num);
+      return `${formatWon(num)} (${formatKoreanUnit(num)})`;
+    }
+
+    // ==================== 전용 확인 모달 ====================
+    let confirmModalResolver = null;
+    let confirmModalRequiredKeyword = '';
+
+    function openConfirmModal(options = {}) {
+      const {
+        title = '내용을 다시 확인해 주세요',
+        subtitle = '입력하신 금액과 내용이 맞는지 한 번 더 확인해 주세요.',
+        amount = null,
+        amountLabel = '확인 금액',
+        details = [],
+        warning = '',
+        confirmText = '확인 및 반영',
+        variant = 'primary', // 'primary' | 'danger'
+        requireKeyword = ''
+      } = options;
+
+      const modal = document.getElementById('confirm-modal');
+      const iconEl = document.getElementById('confirm-modal-icon');
+      const titleEl = document.getElementById('confirm-modal-title');
+      const subtitleEl = document.getElementById('confirm-modal-subtitle');
+      const amountBox = document.getElementById('confirm-modal-amount-box');
+      const amountLabelEl = document.getElementById('confirm-modal-amount-label');
+      const amountValEl = document.getElementById('confirm-modal-amount-value');
+      const amountKorEl = document.getElementById('confirm-modal-amount-korean');
+      const detailsEl = document.getElementById('confirm-modal-details');
+      const warningEl = document.getElementById('confirm-modal-warning');
+      const keywordBox = document.getElementById('confirm-modal-keyword-box');
+      const keywordLabel = document.getElementById('confirm-modal-keyword-label');
+      const keywordInput = document.getElementById('confirm-modal-keyword-input');
+      const okBtn = document.getElementById('confirm-modal-ok-btn');
+
+      titleEl.textContent = title;
+      subtitleEl.textContent = subtitle;
+      okBtn.textContent = confirmText;
+
+      if (variant === 'danger') {
+        iconEl.textContent = '!';
+        iconEl.className = 'w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold shrink-0 bg-rose-100 text-rose-600';
+        okBtn.className = 'px-4 py-2 rounded-lg bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 transition disabled:opacity-40 disabled:cursor-not-allowed';
+      } else {
+        iconEl.textContent = '✓';
+        iconEl.className = 'w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold shrink-0 bg-blue-100 text-blue-600';
+        okBtn.className = 'px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition disabled:opacity-40 disabled:cursor-not-allowed';
+      }
+
+      if (amount !== null && amount !== undefined) {
+        amountBox.classList.remove('hidden');
+        amountLabelEl.textContent = amountLabel;
+        amountValEl.textContent = formatWon(amount);
+        amountKorEl.textContent = `한글 표기: ${formatKoreanUnit(amount)}`;
+
+        if (variant === 'danger') {
+          amountBox.className = 'rounded-xl p-4 border text-center bg-rose-50/70 border-rose-200';
+          amountValEl.className = 'text-2xl font-bold mt-1 tabular-nums text-rose-700';
+          amountKorEl.className = 'text-xs font-semibold mt-1 text-rose-600';
+        } else {
+          amountBox.className = 'rounded-xl p-4 border text-center bg-blue-50/70 border-blue-200';
+          amountValEl.className = 'text-2xl font-bold mt-1 tabular-nums text-blue-700';
+          amountKorEl.className = 'text-xs font-semibold mt-1 text-blue-600';
+        }
+      } else {
+        amountBox.classList.add('hidden');
+      }
+
+      if (Array.isArray(details) && details.length > 0) {
+        detailsEl.classList.remove('hidden');
+        detailsEl.innerHTML = details.map(row => `
+          <div class="flex items-start justify-between gap-4">
+            <span class="text-slate-500 shrink-0">${escapeHtml(row.label)}</span>
+            <span class="font-semibold text-slate-900 text-right tabular-nums break-words">${escapeHtml(row.value)}</span>
+          </div>
+        `).join('');
+      } else {
+        detailsEl.classList.add('hidden');
+        detailsEl.innerHTML = '';
+      }
+
+      if (warning) {
+        warningEl.classList.remove('hidden');
+        warningEl.textContent = warning;
+      } else {
+        warningEl.classList.add('hidden');
+        warningEl.textContent = '';
+      }
+
+      confirmModalRequiredKeyword = requireKeyword || '';
+      if (confirmModalRequiredKeyword) {
+        keywordBox.classList.remove('hidden');
+        keywordLabel.textContent = `계속하려면 아래 입력칸에 "${confirmModalRequiredKeyword}" 를 정확히 입력해 주세요.`;
+        keywordInput.value = '';
+        keywordInput.placeholder = confirmModalRequiredKeyword;
+        okBtn.disabled = true;
+      } else {
+        keywordBox.classList.add('hidden');
+        keywordInput.value = '';
+        okBtn.disabled = false;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      // 실수로 Enter를 눌러 바로 통과하는 것을 막기 위해 취소 버튼(또는 키워드 입력칸)에 포커스
+      setTimeout(() => {
+        if (confirmModalRequiredKeyword) {
+          keywordInput.focus();
+        } else {
+          document.getElementById('confirm-modal-cancel-btn').focus();
+        }
+      }, 20);
+
+      return new Promise(resolve => {
+        confirmModalResolver = resolve;
+      });
+    }
+
+    function updateConfirmKeywordState() {
+      const okBtn = document.getElementById('confirm-modal-ok-btn');
+      const inputVal = (document.getElementById('confirm-modal-keyword-input').value || '').trim();
+      okBtn.disabled = confirmModalRequiredKeyword ? inputVal !== confirmModalRequiredKeyword : false;
+    }
+
+    function resolveConfirmModal(result) {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      const resolver = confirmModalResolver;
+      confirmModalResolver = null;
+      confirmModalRequiredKeyword = '';
+      if (resolver) resolver(Boolean(result));
+    }
+
+    function handleConfirmBackdropClick(event) {
+      if (event.target && event.target.id === 'confirm-modal') {
+        resolveConfirmModal(false);
+      }
+    }
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && confirmModalResolver) {
+        resolveConfirmModal(false);
+      }
+    });
+
+    function formatMonthKorean(ym) {
+      if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return '전체 기간';
+      const [y, m] = ym.split('-');
+      return `${y}년 ${parseInt(m, 10)}월`;
+    }
+
+    function formatMonthShort(ym) {
+      if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return '전체';
+      const [y, m] = ym.split('-');
+      return `${y}.${m}`;
+    }
+
+    function parseMoney(str) {
+      if (typeof str === 'number') return Math.round(str);
+      const cleaned = String(str || '').replace(/[^0-9-]/g, '');
+      return parseInt(cleaned, 10) || 0;
+    }
+
+    function formatMoneyInput(el) {
+      const digits = el.value.replace(/[^0-9]/g, '');
+      if (!digits) {
+        el.value = '';
+        return;
+      }
+      el.value = Number(digits).toLocaleString('ko-KR');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function matchesMonth(dateStr, monthFilter) {
+      if (!monthFilter) return true;
+      return String(dateStr || '').startsWith(monthFilter);
+    }
+
+    function getPartnerById(id) {
+      return PARTNERS.find(p => p.id === id);
+    }
+
+    function getPayerLabel(payer) {
+      if (payer === 'company') return '회사 계좌';
+      const partner = getPartnerById(payer);
+      return partner ? `${partner.name} 선지출` : '기타';
+    }
+
+    // 지분율 25:50:25 정확한 원 단위 분배 (합계 100% 일치, 25% 동업자 동일 금액 보장)
+    function calculateDividendSplits(totalAmount) {
+      const total = Math.max(0, Math.round(Number(totalAmount) || 0));
+      const shin = Math.round(total * 0.25);
+      const eun = Math.round(total * 0.25);
+      const moon = total - shin - eun;
+      return { shin, moon, eun };
+    }
+
+    // 동업자별 선지출 총액, 회사 정산 입금 총액, 남은 미정산 잔액 계산
+    function getPartnerReimbursementSummary(partnerId) {
+      const totalAdvance = state.expenses
+        .filter(exp => exp.payer === partnerId)
+        .reduce((s, exp) => s + (Number(exp.amount) || 0), 0);
+      const totalReimbursed = state.reimbursements
+        .filter(r => r.partnerId === partnerId)
+        .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const rawBalance = totalAdvance - totalReimbursed;
+      return {
+        totalAdvance,
+        totalReimbursed,
+        rawBalance,
+        unsettled: Math.max(0, rawBalance),
+        overpaid: Math.max(0, -rawBalance)
+      };
+    }
+
+    // 선지출 항목별 FIFO 자동 정산 상태 계산
+    function getAdvanceSettlementMap() {
+      const map = {};
+      PARTNERS.forEach(p => {
+        const totalReimbursed = state.reimbursements
+          .filter(r => r.partnerId === p.id)
+          .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+
+        const partnerExpenses = state.expenses
+          .filter(exp => exp.payer === p.id)
+          .slice()
+          .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+        let pool = totalReimbursed;
+        partnerExpenses.forEach(exp => {
+          const amt = Number(exp.amount) || 0;
+          if (pool >= amt && amt > 0) {
+            map[exp.id] = { status: 'settled', paidAmount: amt, remainingAmount: 0 };
+            pool -= amt;
+          } else if (pool > 0) {
+            map[exp.id] = { status: 'partial', paidAmount: pool, remainingAmount: amt - pool };
+            pool = 0;
+          } else {
+            map[exp.id] = { status: 'unsettled', paidAmount: 0, remainingAmount: amt };
+          }
+        });
+      });
+      return map;
+    }
+
+    // 전체 누적 자금 요약
+    // - 장부상 잔여 유보금: 총 유보금 - 총 회사 지출(회사직결제 + 개인선지출) - 총 배당
+    // - 실제 회사 통장 잔액: 총 유보금 - 회사직결제 지출 - 회사→개인 정산 입금 - 총 배당
+    function getCompanyTotals() {
+      const depositTotal = state.reserveDeposits.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const grossReserve = (Number(state.baseReserve) || 0) + depositTotal;
+      const allExpenseTotal = state.expenses.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const companyDirectExpenseTotal = state.expenses
+        .filter(item => item.payer === 'company')
+        .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const allReimbursementTotal = state.reimbursements.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const allDividendTotal = state.dividends.reduce((sum, item) => sum + (Number(item.totalAmount) || 0), 0);
+
+      const remainingReserve = grossReserve - allExpenseTotal - allDividendTotal;
+      const cashBalance = grossReserve - companyDirectExpenseTotal - allReimbursementTotal - allDividendTotal;
+      const totalUnsettledAdvance = PARTNERS.reduce(
+        (sum, p) => sum + getPartnerReimbursementSummary(p.id).unsettled,
+        0
+      );
+
+      return {
+        baseReserve: Number(state.baseReserve) || 0,
+        depositTotal,
+        grossReserve,
+        allExpenseTotal,
+        companyDirectExpenseTotal,
+        allReimbursementTotal,
+        allDividendTotal,
+        remainingReserve,
+        cashBalance,
+        totalUnsettledAdvance
+      };
+    }
+
+    // ==================== 월별 스크롤 / 드롭다운 컨트롤 ====================
+    function getAvailableMonths() {
+      const monthSet = new Set();
+      const now = new Date();
+
+      // 현재 월 기준 최근 18개월 기본 제공
+      for (let i = 0; i < 18; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        monthSet.add(ym);
+      }
+
+      // 등록된 모든 데이터의 월 추가
+      const collectDate = (dateStr) => {
+        if (typeof dateStr === 'string' && /^\d{4}-\d{2}/.test(dateStr)) {
+          monthSet.add(dateStr.slice(0, 7));
+        }
+      };
+
+      state.reserveDeposits.forEach(item => collectDate(item.date));
+      state.dividends.forEach(item => collectDate(item.date));
+      state.expenses.forEach(item => collectDate(item.date));
+      state.reimbursements.forEach(item => collectDate(item.date));
+      state.personalRecords.forEach(item => collectDate(item.date));
+
+      return Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+    }
+
+    function getMonthEntryCounts(scope) {
+      const counts = {};
+      const addCount = (dateStr) => {
+        if (typeof dateStr === 'string' && /^\d{4}-\d{2}/.test(dateStr)) {
+          const ym = dateStr.slice(0, 7);
+          counts[ym] = (counts[ym] || 0) + 1;
+        }
+      };
+
+      if (scope === 'overview' || scope === 'ledger') {
+        state.reserveDeposits.forEach(item => addCount(item.date));
+        state.expenses.forEach(item => addCount(item.date));
+        state.reimbursements.forEach(item => addCount(item.date));
+        state.dividends.forEach(item => addCount(item.date));
+      } else if (scope === 'partner' && currentPage !== 'overview' && currentPage !== 'ledger') {
+        state.dividends.forEach(item => addCount(item.date));
+        state.expenses
+          .filter(exp => exp.payer === currentPage)
+          .forEach(item => addCount(item.date));
+        state.reimbursements
+          .filter(r => r.partnerId === currentPage)
+          .forEach(item => addCount(item.date));
+        state.personalRecords
+          .filter(rec => rec.partnerId === currentPage)
+          .forEach(item => addCount(item.date));
+      }
+      return counts;
+    }
+
+    function renderMonthControls(scope) {
+      const months = getAvailableMonths();
+      const selected = monthFilters[scope] || '';
+      const counts = getMonthEntryCounts(scope);
+
+      // 1) 상단 드롭다운(스크롤칸)
+      const selectEl = document.getElementById(`${scope}-month-select`);
+      if (selectEl) {
+        selectEl.innerHTML = [
+          `<option value="">전체 기간</option>`,
+          ...months.map(ym => {
+            const cnt = counts[ym] || 0;
+            const label = cnt > 0 ? `${formatMonthKorean(ym)} (${cnt}건)` : formatMonthKorean(ym);
+            return `<option value="${ym}">${label}</option>`;
+          })
+        ].join('');
+        selectEl.value = selected;
+      }
+
+      // 2) 가로 스크롤 월별 이동 바
+      const scrollEl = document.getElementById(`${scope}-month-scroll`);
+      if (scrollEl) {
+        const allActive = selected === '';
+        const allBtn = `
+          <button
+            type="button"
+            onclick="setPageMonth('${scope}', '')"
+            class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+              allActive
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }"
+          >
+            전체기간
+          </button>
+        `;
+
+        const monthBtns = months.map(ym => {
+          const isActive = selected === ym;
+          const cnt = counts[ym] || 0;
+          const btnClass = isActive
+            ? 'bg-slate-900 text-white shadow-sm'
+            : cnt > 0
+              ? 'bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200/70'
+              : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200/70';
+
+          const countBadge = cnt > 0
+            ? `<span class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full ${
+                isActive ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'
+              }">${cnt}</span>`
+            : '';
+
+          return `
+            <button
+              type="button"
+              onclick="setPageMonth('${scope}', '${ym}')"
+              class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium tabular-nums transition ${btnClass}"
+            >
+              ${formatMonthShort(ym)}${countBadge}
+            </button>
+          `;
+        }).join('');
+
+        scrollEl.innerHTML = allBtn + monthBtns;
+      }
+    }
+
+    function setPageMonth(scope, ym) {
+      monthFilters[scope] = ym || '';
+      if (scope === 'overview') {
+        renderOverview();
+      } else if (scope === 'ledger') {
+        renderLedgerPage();
+      } else if (scope === 'partner') {
+        renderPartnerPage();
+      }
+    }
+
+    function scrollMonthBar(scope, delta) {
+      const el = document.getElementById(`${scope}-month-scroll`);
+      if (el) {
+        el.scrollBy({ left: delta, behavior: 'smooth' });
+      }
+    }
+
+    // ==================== 네비게이션 ====================
+    function styleMainNavButton(el, active) {
+      if (!el) return;
+      if (active) {
+        el.className = 'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold bg-slate-900 text-white transition-colors';
+        el.querySelector('span:last-child').className = 'text-xs px-2 py-0.5 rounded bg-white/15 text-white';
+      } else {
+        el.className = 'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors';
+        el.querySelector('span:last-child').className = 'text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600';
+      }
+    }
+
+    function renderSidebar() {
+      styleMainNavButton(document.getElementById('nav-overview'), currentPage === 'overview');
+      styleMainNavButton(document.getElementById('nav-ledger'), currentPage === 'ledger');
+
+      const partnerNavList = document.getElementById('partner-nav-list');
+      partnerNavList.innerHTML = PARTNERS.map(p => {
+        const active = currentPage === p.id;
+        const btnClass = active
+          ? 'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-semibold bg-slate-900 text-white transition-colors'
+          : 'w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors';
+        const badgeClass = active
+          ? 'text-xs px-2 py-0.5 rounded bg-white/15 text-white tabular-nums'
+          : `text-xs px-2 py-0.5 rounded ${p.badgeBg} tabular-nums`;
+
+        return `
+          <button onclick="selectPage('${p.id}')" class="${btnClass}">
+            <span>${escapeHtml(p.name)}</span>
+            <span class="${badgeClass}">${p.share}%</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderCurrentPage() {
+      if (currentPage === 'overview') {
+        renderOverview();
+      } else if (currentPage === 'ledger') {
+        renderLedgerPage();
+      } else {
+        renderPartnerPage();
+      }
+    }
+
+    function selectPage(pageId) {
+      currentPage = pageId;
+      renderSidebar();
+
+      const overviewEl = document.getElementById('page-overview');
+      const ledgerEl = document.getElementById('page-ledger');
+      const partnerEl = document.getElementById('page-partner');
+
+      overviewEl.classList.add('hidden');
+      ledgerEl.classList.add('hidden');
+      partnerEl.classList.add('hidden');
+
+      if (pageId === 'overview') {
+        overviewEl.classList.remove('hidden');
+        renderOverview();
+      } else if (pageId === 'ledger') {
+        ledgerEl.classList.remove('hidden');
+        renderLedgerPage();
+      } else {
+        partnerEl.classList.remove('hidden');
+        renderPartnerPage();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // ==================== 사내 유보금 관리 ====================
+    function toggleReserveEdit(forceState) {
+      const displayArea = document.getElementById('reserve-display-area');
+      const editArea = document.getElementById('reserve-edit-area');
+      const depositArea = document.getElementById('reserve-deposit-area');
+      const input = document.getElementById('base-reserve-input');
+
+      const shouldOpen = typeof forceState === 'boolean' ? forceState : editArea.classList.contains('hidden');
+      depositArea.classList.add('hidden');
+
+      if (shouldOpen) {
+        editArea.classList.remove('hidden');
+        displayArea.classList.add('opacity-50');
+        input.value = state.baseReserve ? Number(state.baseReserve).toLocaleString('ko-KR') : '';
+        input.focus();
+      } else {
+        editArea.classList.add('hidden');
+        displayArea.classList.remove('opacity-50');
+      }
+    }
+
+    async function saveBaseReserve(e) {
+      e.preventDefault();
+      const amount = parseMoney(document.getElementById('base-reserve-input').value);
+      if (amount < 0) {
+        alert('기초 유보금은 0원 이상 입력해 주세요.');
+        return;
+      }
+
+      const op = getActiveOperator();
+      const prev = Number(state.baseReserve) || 0;
+      const diff = amount - prev;
+      const ok = await openConfirmModal({
+        title: '기초 사내 유보금을 수정할까요?',
+        subtitle: '입력하신 금액의 자릿수(0 개수)가 맞는지 꼭 확인해 주세요.',
+        amount,
+        amountLabel: '변경 후 기초 유보금',
+        details: [
+          { label: '작업자', value: op },
+          { label: '기존 기초 유보금', value: formatWonWithKorean(prev) },
+          { label: '변경 후 기초 유보금', value: formatWonWithKorean(amount) },
+          { label: '차액', value: `${diff >= 0 ? '+' : ''}${formatWonWithKorean(diff)}` }
+        ],
+        confirmText: '유보금 수정 반영'
+      });
+      if (!ok) return;
+
+      state.baseReserve = amount;
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '기초 유보금 수정', `${formatWon(prev)} → ${formatWon(amount)}`, amount, op);
+      toggleReserveEdit(false);
+      renderCurrentPage();
+      showToast('기초 사내 유보금이 수정되었습니다.');
+    }
+
+    function toggleDepositForm(forceState) {
+      const depositArea = document.getElementById('reserve-deposit-area');
+      const editArea = document.getElementById('reserve-edit-area');
+      const displayArea = document.getElementById('reserve-display-area');
+      const shouldOpen = typeof forceState === 'boolean' ? forceState : depositArea.classList.contains('hidden');
+
+      editArea.classList.add('hidden');
+      displayArea.classList.remove('opacity-50');
+
+      if (shouldOpen) {
+        depositArea.classList.remove('hidden');
+        const dateEl = document.getElementById('deposit-date');
+        if (!dateEl.value) dateEl.value = getTodayString();
+        document.getElementById('deposit-memo').focus();
+      } else {
+        depositArea.classList.add('hidden');
+      }
+    }
+
+    async function addReserveDeposit(e) {
+      e.preventDefault();
+      const date = document.getElementById('deposit-date').value || getTodayString();
+      const memo = document.getElementById('deposit-memo').value.trim();
+      const amount = parseMoney(document.getElementById('deposit-amount').value);
+
+      if (!memo || amount <= 0) {
+        alert('입금 내용과 1원 이상의 금액을 입력해 주세요.');
+        return;
+      }
+
+      const op = getActiveOperator();
+      const ok = await openConfirmModal({
+        title: '유보금 입금을 기록할까요?',
+        subtitle: '회사 사내 유보금과 실제 통장 잔액이 증가합니다.',
+        amount,
+        amountLabel: '유보금 입금액',
+        details: [
+          { label: '작업자', value: op },
+          { label: '입금일', value: date },
+          { label: '입금 내용', value: memo }
+        ],
+        confirmText: '입금 기록하기'
+      });
+      if (!ok) return;
+
+      state.reserveDeposits.unshift({
+        id: generateId('dep'),
+        date,
+        memo,
+        amount,
+        author: op
+      });
+
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '유보금 입금 등록', `${date} · ${memo}`, amount, op);
+      document.getElementById('deposit-memo').value = '';
+      document.getElementById('deposit-amount').value = '';
+      toggleDepositForm(false);
+      renderCurrentPage();
+      showToast(`유보금 ${formatWon(amount)} 입금이 기록되었습니다. (작업자: ${op})`);
+    }
+
+    async function deleteReserveDeposit(id) {
+      const target = state.reserveDeposits.find(item => item.id === id);
+      if (!target) return;
+      if (target.autoSynced) {
+        showToast('매장 입금 자동연동 내역은 2번 매장별 입출금에서 수정/삭제할 수 있습니다.');
+        return;
+      }
+
+      const op = getActiveOperator();
+      const ok = await openConfirmModal({
+        title: '유보금 입금 내역을 삭제할까요?',
+        subtitle: '삭제 시 회사 유보금과 통장 잔액에서 해당 금액이 차감됩니다.',
+        amount: target.amount,
+        amountLabel: '삭제할 입금액',
+        details: [
+          { label: '작업자', value: op },
+          { label: '입금일', value: target.date },
+          { label: '입금 내용', value: target.memo }
+        ],
+        warning: '삭제한 내역은 복구할 수 없습니다.',
+        confirmText: '삭제하기',
+        variant: 'danger'
+      });
+      if (!ok) return;
+
+      state.reserveDeposits = state.reserveDeposits.filter(item => item.id !== id);
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '유보금 입금 삭제', `${target.date} · ${target.memo}`, -target.amount, op);
+      renderCurrentPage();
+      showToast('유보금 입금 내역이 삭제되었습니다.');
+    }
+
+    // ==================== 회사 → 개인 정산 입금 (선지출 메워주기) ====================
+    function prefillOverviewReimburse(partnerId, amount, memo) {
+      document.getElementById('reimburse-partner').value = partnerId;
+      document.getElementById('reimburse-amount').value = amount > 0 ? Number(amount).toLocaleString('ko-KR') : '';
+      if (memo) {
+        document.getElementById('reimburse-memo').value = memo;
+      }
+      const section = document.getElementById('overview-reimburse-section');
+      if (section) {
+        section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      document.getElementById('reimburse-amount').focus();
+    }
+
+    function fillOverviewReimburseFull() {
+      const partnerId = document.getElementById('reimburse-partner').value;
+      const summary = getPartnerReimbursementSummary(partnerId);
+      const partner = getPartnerById(partnerId);
+      const input = document.getElementById('reimburse-amount');
+
+      if (summary.unsettled <= 0) {
+        input.value = '';
+        showToast(`${partner.name}의 미정산 선지출 잔액이 없습니다.`);
+        return;
+      }
+
+      input.value = summary.unsettled.toLocaleString('ko-KR');
+      const memoEl = document.getElementById('reimburse-memo');
+      if (!memoEl.value.trim()) {
+        memoEl.value = `${partner.name} 선지출 전액 정산 입금`;
+      }
+    }
+
+    async function addOverviewReimbursement(e) {
+      e.preventDefault();
+      const date = document.getElementById('reimburse-date').value || getTodayString();
+      const partnerId = document.getElementById('reimburse-partner').value;
+      const partner = getPartnerById(partnerId);
+      const memo = document.getElementById('reimburse-memo').value.trim() || `${partner.name} 선지출 정산 입금`;
+      const amount = parseMoney(document.getElementById('reimburse-amount').value);
+
+      if (amount <= 0) {
+        alert('정산 입금액은 1원 이상 입력해 주세요.');
+        return;
+      }
+
+      const op = getActiveOperator();
+      const summary = getPartnerReimbursementSummary(partnerId);
+      const afterRemain = summary.rawBalance - amount;
+      const warning = amount > summary.unsettled
+        ? `주의: 현재 ${partner.name}님의 미정산 선지출 잔액(${formatWon(summary.unsettled)})보다 ${formatWon(amount - summary.unsettled)} 초과 입금됩니다.`
+        : '';
+
+      const ok = await openConfirmModal({
+        title: `회사 → ${partner.name} 정산 입금을 등록할까요?`,
+        subtitle: '회사가 개인 선지출을 메워주는 송금 내역으로 기록됩니다.',
+        amount,
+        amountLabel: `${partner.name}에게 입금할 금액`,
+        details: [
+          { label: '작업자', value: op },
+          { label: '입금일', value: date },
+          { label: '받는 동업자', value: partner.name },
+          { label: '정산 내용', value: memo },
+          { label: '입금 전 미정산 잔액', value: formatWon(summary.unsettled) },
+          { label: '입금 후 남은 잔액', value: afterRemain >= 0 ? formatWon(afterRemain) : `초과 입금 ${formatWon(-afterRemain)}` }
+        ],
+        warning,
+        confirmText: '정산 입금 등록'
+      });
+      if (!ok) return;
+
+      state.reimbursements.unshift({
+        id: generateId('reimb'),
+        partnerId,
+        date,
+        memo,
+        amount,
+        author: op
+      });
+
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '선지출 정산 입금', `${partner.name} · ${memo}`, amount, op);
+      document.getElementById('reimburse-memo').value = '';
+      document.getElementById('reimburse-amount').value = '';
+      renderCurrentPage();
+      showToast(`${partner.name}에게 정산 입금 ${formatWon(amount)}이 기록되었습니다. (작업자: ${op})`);
+    }
+
+    function prefillPartnerReimburse(amount, memo) {
+      document.getElementById('partner-reimburse-amount').value = amount > 0 ? Number(amount).toLocaleString('ko-KR') : '';
+      if (memo) {
+        document.getElementById('partner-reimburse-memo').value = memo;
+      }
+      const section = document.getElementById('partner-reimburse-section');
+      if (section) {
+        section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      document.getElementById('partner-reimburse-amount').focus();
+    }
+
+    function fillPartnerReimburseFull() {
+      if (currentPage === 'overview' || currentPage === 'ledger') return;
+      const partner = getPartnerById(currentPage);
+      const summary = getPartnerReimbursementSummary(currentPage);
+      const input = document.getElementById('partner-reimburse-amount');
+
+      if (summary.unsettled <= 0) {
+        input.value = '';
+        showToast('남은 미정산 선지출 잔액이 없습니다.');
+        return;
+      }
+
+      input.value = summary.unsettled.toLocaleString('ko-KR');
+      const memoEl = document.getElementById('partner-reimburse-memo');
+      if (!memoEl.value.trim()) {
+        memoEl.value = `${partner.name} 선지출 전액 정산 입금`;
+      }
+    }
+
+    async function addPartnerReimbursement(e) {
+      e.preventDefault();
+      if (currentPage === 'overview' || currentPage === 'ledger') return;
+
+      const op = getActiveOperator();
+      const partner = getPartnerById(currentPage);
+      const date = document.getElementById('partner-reimburse-date').value || getTodayString();
+      const memo = document.getElementById('partner-reimburse-memo').value.trim() || `${partner.name} 선지출 정산 입금`;
+      const amount = parseMoney(document.getElementById('partner-reimburse-amount').value);
+
+      if (amount <= 0) {
+        alert('회사 입금액은 1원 이상 입력해 주세요.');
+        return;
+      }
+
+      const summary = getPartnerReimbursementSummary(currentPage);
+      const afterRemain = summary.rawBalance - amount;
+      const warning = amount > summary.unsettled
+        ? `주의: 현재 미정산 선지출 잔액(${formatWon(summary.unsettled)})보다 ${formatWon(amount - summary.unsettled)} 초과 입금됩니다.`
+        : '';
+
+      const ok = await openConfirmModal({
+        title: `회사 → ${partner.name} 정산 입금을 등록할까요?`,
+        subtitle: '회사 통장 출금 및 개인 선지출 정산 내역에 자동 반영됩니다.',
+        amount,
+        amountLabel: '회사 입금액',
+        details: [
+          { label: '작업자', value: op },
+          { label: '입금일', value: date },
+          { label: '받는 동업자', value: partner.name },
+          { label: '정산 내용', value: memo },
+          { label: '입금 전 미정산 잔액', value: formatWon(summary.unsettled) },
+          { label: '입금 후 남은 잔액', value: afterRemain >= 0 ? formatWon(afterRemain) : `초과 입금 ${formatWon(-afterRemain)}` }
+        ],
+        warning,
+        confirmText: '정산 입금 등록'
+      });
+      if (!ok) return;
+
+      state.reimbursements.unshift({
+        id: generateId('reimb'),
+        partnerId: currentPage,
+        date,
+        memo,
+        amount,
+        author: op
+      });
+
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '선지출 정산 입금', `${partner.name} · ${memo}`, amount, op);
+      document.getElementById('partner-reimburse-memo').value = '';
+      document.getElementById('partner-reimburse-amount').value = '';
+      renderPartnerPage();
+      showToast(`회사 → ${partner.name} 정산 입금 ${formatWon(amount)}이 기록되었습니다. (작업자: ${op})`);
+    }
+
+    async function deleteReimbursement(id) {
+      const target = state.reimbursements.find(r => r.id === id);
+      if (!target) return;
+      const partner = getPartnerById(target.partnerId);
+      const op = getActiveOperator();
+
+      const ok = await openConfirmModal({
+        title: '정산 입금 내역을 삭제할까요?',
+        subtitle: '미정산 선지출 잔액과 회사 통장 잔액이 삭제 전 상태로 복구됩니다.',
+        amount: target.amount,
+        amountLabel: '삭제할 정산 입금액',
+        details: [
+          { label: '작업자', value: op },
+          { label: '입금일', value: target.date },
+          { label: '받는 동업자', value: partner ? partner.name : target.partnerId },
+          { label: '정산 내용', value: target.memo }
+        ],
+        warning: '삭제한 내역은 복구할 수 없습니다.',
+        confirmText: '삭제하기',
+        variant: 'danger'
+      });
+      if (!ok) return;
+
+      state.reimbursements = state.reimbursements.filter(r => r.id !== id);
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '정산 입금 삭제', `${partner ? partner.name : target.partnerId} · ${target.memo}`, -target.amount, op);
+      renderCurrentPage();
+      showToast('정산 입금 내역이 삭제되었습니다.');
+    }
+
+    // ==================== 배당 자동 계산 및 실행 ====================
+    function updateDividendPreview() {
+      const amount = parseMoney(document.getElementById('dividend-amount').value);
+      const splits = calculateDividendSplits(amount);
+      const totals = getCompanyTotals();
+      const previewGrid = document.getElementById('dividend-preview-grid');
+      const warningEl = document.getElementById('dividend-preview-warning');
+
+      if (amount > totals.remainingReserve) {
+        warningEl.textContent = `잔여 유보금(${formatWon(totals.remainingReserve)})을 초과합니다`;
+        warningEl.classList.remove('hidden');
+      } else {
+        warningEl.classList.add('hidden');
+      }
+
+      previewGrid.innerHTML = PARTNERS.map(p => `
+        <div class="bg-white rounded-lg p-3 border border-slate-200/80">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-700">${escapeHtml(p.name)}</span>
+            <span class="text-[11px] px-1.5 py-0.5 rounded ${p.badgeBg} tabular-nums">${p.share}%</span>
+          </div>
+          <p class="text-base font-bold text-slate-900 mt-1.5 tabular-nums">${formatWon(splits[p.id])}</p>
+        </div>
+      `).join('');
+    }
+
+    function fillRemainingToDividend() {
+      const totals = getCompanyTotals();
+      const target = Math.max(0, totals.remainingReserve);
+      const input = document.getElementById('dividend-amount');
+      input.value = target ? target.toLocaleString('ko-KR') : '';
+      updateDividendPreview();
+      if (target === 0) {
+        showToast('배당 가능한 잔여 유보금이 없습니다.');
+      }
+    }
+
+    async function createDividend(e) {
+      e.preventDefault();
+      const date = document.getElementById('dividend-date').value || getTodayString();
+      const amount = parseMoney(document.getElementById('dividend-amount').value);
+      const memo = document.getElementById('dividend-memo').value.trim() || `${date.slice(0, 7)} 정기 배당`;
+      const markPaid = document.getElementById('dividend-mark-paid').checked;
+
+      if (amount <= 0) {
+        alert('배당 총액은 1원 이상 입력해 주세요.');
+        return;
+      }
+
+      const op = getActiveOperator();
+      const totals = getCompanyTotals();
+      const splits = calculateDividendSplits(amount);
+      const warning = amount > totals.remainingReserve
+        ? `주의: 배당 총액(${formatWon(amount)})이 현재 잔여 유보금(${formatWon(totals.remainingReserve)})보다 큽니다.`
+        : '';
+
+      const ok = await openConfirmModal({
+        title: '배당을 실행하고 기록할까요?',
+        subtitle: '동업자별 배당 금액과 지분 분배 내역을 꼭 확인해 주세요.',
+        amount,
+        amountLabel: '총 배당액',
+        details: [
+          { label: '작업자', value: op },
+          { label: '배당일', value: date },
+          { label: '내용 / 회차', value: memo },
+          { label: '신인수 (25%)', value: formatWonWithKorean(splits.shin) },
+          { label: '김문철 (50%)', value: formatWonWithKorean(splits.moon) },
+          { label: '김은순 (25%)', value: formatWonWithKorean(splits.eun) },
+          { label: '지급 처리', value: markPaid ? '전원 지급완료로 기록' : '미지급 상태로 기록' }
+        ],
+        warning,
+        confirmText: '배당 실행하기'
+      });
+      if (!ok) return;
+
+      state.dividends.unshift({
+        id: generateId('div'),
+        date,
+        memo,
+        totalAmount: amount,
+        splits,
+        author: op,
+        paid: {
+          shin: markPaid,
+          moon: markPaid,
+          eun: markPaid
+        }
+      });
+
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '배당 실행', `${date} · ${memo}`, -amount, op);
+      document.getElementById('dividend-amount').value = '';
+      document.getElementById('dividend-memo').value = '';
+      renderCurrentPage();
+      showToast(`총 ${formatWon(amount)} 배당이 실행되었습니다. (작업자: ${op})`);
+    }
+
+    async function toggleDividendPaid(dividendId, partnerId) {
+      const item = state.dividends.find(d => d.id === dividendId);
+      if (!item) return;
+      if (!item.paid) item.paid = { shin: true, moon: true, eun: true };
+
+      const op = getActiveOperator();
+      const partner = getPartnerById(partnerId);
+      const nextPaid = !item.paid[partnerId];
+      const splitAmt = Number(item.splits?.[partnerId]) || 0;
+
+      const ok = await openConfirmModal({
+        title: '배당 지급 상태를 변경할까요?',
+        subtitle: `${partner.name}님의 배당 지급 여부를 변경합니다.`,
+        amount: splitAmt,
+        amountLabel: `${partner.name} 배당액`,
+        details: [
+          { label: '작업자', value: op },
+          { label: '배당일', value: item.date },
+          { label: '내용', value: item.memo },
+          { label: '상태 변경', value: `${item.paid[partnerId] ? '지급완료' : '미지급'} → ${nextPaid ? '지급완료' : '미지급'}` }
+        ],
+        confirmText: nextPaid ? '지급완료로 변경' : '미지급으로 변경'
+      });
+      if (!ok) return;
+
+      item.paid[partnerId] = nextPaid;
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '배당 지급상태 변경', `${partner.name} · ${item.memo} → ${nextPaid ? '지급완료' : '미지급'}`, splitAmt, op);
+      renderCurrentPage();
+      showToast(`${partner.name} 배당 지급 상태가 "${nextPaid ? '지급완료' : '미지급'}"으로 변경되었습니다.`);
+    }
+
+    async function deleteDividend(dividendId) {
+      const target = state.dividends.find(d => d.id === dividendId);
+      if (!target) return;
+      const op = getActiveOperator();
+
+      const ok = await openConfirmModal({
+        title: '배당 실행 내역을 삭제할까요?',
+        subtitle: '삭제 시 잔여 유보금과 통장 잔액이 자동 복구됩니다.',
+        amount: target.totalAmount,
+        amountLabel: '삭제할 총 배당액',
+        details: [
+          { label: '작업자', value: op },
+          { label: '배당일', value: target.date },
+          { label: '내용', value: target.memo }
+        ],
+        warning: '삭제한 배당 내역은 복구할 수 없습니다.',
+        confirmText: '삭제하기',
+        variant: 'danger'
+      });
+      if (!ok) return;
+
+      state.dividends = state.dividends.filter(d => d.id !== dividendId);
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '배당 내역 삭제', `${target.date} · ${target.memo}`, target.totalAmount, op);
+      renderCurrentPage();
+      showToast('배당 내역이 삭제되었습니다.');
+    }
+
+    // ==================== 회사 지출 관리 ====================
+    async function addExpense(e) {
+      e.preventDefault();
+      const date = document.getElementById('expense-date').value || getTodayString();
+      const category = document.getElementById('expense-category').value;
+      const title = document.getElementById('expense-title').value.trim();
+      const amount = parseMoney(document.getElementById('expense-amount').value);
+      const payer = document.getElementById('expense-payer').value;
+
+      if (!title || amount <= 0) {
+        alert('지출 내용과 1원 이상의 금액을 입력해 주세요.');
+        return;
+      }
+
+      const op = getActiveOperator();
+      const ok = await openConfirmModal({
+        title: '회사 지출을 등록할까요?',
+        subtitle: '금액과 결제 구분(회사 계좌 / 개인 선지출)을 다시 확인해 주세요.',
+        amount,
+        amountLabel: '지출 금액',
+        details: [
+          { label: '작업자', value: op },
+          { label: '날짜', value: date },
+          { label: '분류', value: category },
+          { label: '지출 내용', value: title },
+          { label: '결제 구분', value: getPayerLabel(payer) }
+        ],
+        confirmText: '지출 등록하기'
+      });
+      if (!ok) return;
+
+      state.expenses.unshift({
+        id: generateId('exp'),
+        date,
+        category,
+        title,
+        amount,
+        payer,
+        author: op
+      });
+
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '회사 지출 등록', `[${category}] ${title} (${getPayerLabel(payer)})`, -amount, op);
+      document.getElementById('expense-title').value = '';
+      document.getElementById('expense-amount').value = '';
+      renderCurrentPage();
+      showToast(`회사 지출이 등록되었습니다. (작업자: ${op})`);
+    }
+
+    async function deleteExpense(expenseId) {
+      const target = state.expenses.find(exp => exp.id === expenseId);
+      if (!target) return;
+      const op = getActiveOperator();
+
+      const ok = await openConfirmModal({
+        title: '지출 내역을 삭제할까요?',
+        subtitle: '회사 지출 및 선지출 정산 잔액이 다시 계산됩니다.',
+        amount: target.amount,
+        amountLabel: '삭제할 지출 금액',
+        details: [
+          { label: '작업자', value: op },
+          { label: '날짜', value: target.date },
+          { label: '분류', value: target.category },
+          { label: '내용', value: target.title },
+          { label: '결제 구분', value: getPayerLabel(target.payer) }
+        ],
+        warning: '삭제한 지출 내역은 복구할 수 없습니다.',
+        confirmText: '삭제하기',
+        variant: 'danger'
+      });
+      if (!ok) return;
+
+      state.expenses = state.expenses.filter(exp => exp.id !== expenseId);
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '회사 지출 삭제', `[${target.category}] ${target.title}`, target.amount, op);
+      renderCurrentPage();
+      showToast('지출 내역이 삭제되었습니다.');
+    }
+
+    // ==================== 동업자별 페이지 액션 ====================
+    async function addPartnerAdvance(e) {
+      e.preventDefault();
+      if (currentPage === 'overview' || currentPage === 'ledger') return;
+
+      const op = getActiveOperator();
+      const partner = getPartnerById(currentPage);
+      const date = document.getElementById('partner-advance-date').value || getTodayString();
+      const category = document.getElementById('partner-advance-category').value;
+      const title = document.getElementById('partner-advance-title').value.trim();
+      const amount = parseMoney(document.getElementById('partner-advance-amount').value);
+
+      if (!title || amount <= 0) {
+        alert('선지출 내용과 1원 이상의 금액을 입력해 주세요.');
+        return;
+      }
+
+      const ok = await openConfirmModal({
+        title: `${partner.name} 개인 선지출을 등록할까요?`,
+        subtitle: '회사 전체 지출 내역 및 미정산 잔액에 자동 반영됩니다.',
+        amount,
+        amountLabel: '개인 선지출 금액',
+        details: [
+          { label: '작업자', value: op },
+          { label: '날짜', value: date },
+          { label: '선지출 동업자', value: partner.name },
+          { label: '분류', value: category },
+          { label: '선지출 내용', value: title }
+        ],
+        confirmText: '선지출 등록하기'
+      });
+      if (!ok) return;
+
+      state.expenses.unshift({
+        id: generateId('exp'),
+        date,
+        category,
+        title,
+        amount,
+        payer: currentPage,
+        author: op
+      });
+
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '개인 선지출 등록', `${partner.name} · [${category}] ${title}`, -amount, op);
+      document.getElementById('partner-advance-title').value = '';
+      document.getElementById('partner-advance-amount').value = '';
+      renderPartnerPage();
+      showToast(`선지출이 등록되어 회사 지출에도 반영되었습니다. (작업자: ${op})`);
+    }
+
+    async function addPersonalRecord(e) {
+      e.preventDefault();
+      if (currentPage === 'overview' || currentPage === 'ledger') return;
+
+      const op = getActiveOperator();
+      const partner = getPartnerById(currentPage);
+      const date = document.getElementById('personal-date').value || getTodayString();
+      const type = document.getElementById('personal-type').value;
+      const memo = document.getElementById('personal-memo').value.trim();
+      const amount = parseMoney(document.getElementById('personal-amount').value);
+
+      if (!memo || amount < 0) {
+        alert('내용과 올바른 금액을 입력해 주세요.');
+        return;
+      }
+
+      const typeLabelMap = {
+        contribution: '출자금 (+)',
+        withdrawal: '가불 / 선인출 (-)',
+        note: '기타 정산 메모'
+      };
+
+      const ok = await openConfirmModal({
+        title: `${partner.name} 개인 자금 기록을 추가할까요?`,
+        subtitle: '입력하신 구분과 금액이 맞는지 확인해 주세요.',
+        amount,
+        amountLabel: typeLabelMap[type] || '기록 금액',
+        details: [
+          { label: '작업자', value: op },
+          { label: '날짜', value: date },
+          { label: '동업자', value: partner.name },
+          { label: '구분', value: typeLabelMap[type] || type },
+          { label: '내용 / 메모', value: memo }
+        ],
+        confirmText: '기록 추가하기'
+      });
+      if (!ok) return;
+
+      state.personalRecords.unshift({
+        id: generateId('per'),
+        partnerId: currentPage,
+        date,
+        type,
+        memo,
+        amount,
+        author: op
+      });
+
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '개인 자금 기록', `${partner.name} · ${typeLabelMap[type] || type} · ${memo}`, amount, op);
+      document.getElementById('personal-memo').value = '';
+      document.getElementById('personal-amount').value = '';
+      renderPartnerPage();
+      showToast(`개인 자금 기록이 추가되었습니다. (작업자: ${op})`);
+    }
+
+    async function deletePersonalRecord(recordId) {
+      const target = state.personalRecords.find(r => r.id === recordId);
+      if (!target) return;
+      const partner = getPartnerById(target.partnerId);
+      const op = getActiveOperator();
+
+      const ok = await openConfirmModal({
+        title: '개인 자금 기록을 삭제할까요?',
+        subtitle: `${partner ? partner.name : ''}님의 개인 자금 기록에서 영구 삭제됩니다.`,
+        amount: target.amount,
+        amountLabel: '삭제할 금액',
+        details: [
+          { label: '작업자', value: op },
+          { label: '날짜', value: target.date },
+          { label: '내용', value: target.memo }
+        ],
+        warning: '삭제한 기록은 복구할 수 없습니다.',
+        confirmText: '삭제하기',
+        variant: 'danger'
+      });
+      if (!ok) return;
+
+      state.personalRecords = state.personalRecords.filter(r => r.id !== recordId);
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '개인 자금 기록 삭제', `${partner ? partner.name : ''} · ${target.memo}`, null, op);
+      renderPartnerPage();
+      showToast('기록이 삭제되었습니다.');
+    }
+
+    // 선지출 정산 상태 뱃지 렌더 헬퍼
+    function renderAdvanceStatusCell(exp, settlementInfo, mode) {
+      if (exp.payer === 'company') {
+        return `<span class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">회사직결제</span>`;
+      }
+
+      const info = settlementInfo || { status: 'unsettled', paidAmount: 0, remainingAmount: exp.amount };
+      if (info.status === 'settled') {
+        return `<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium">정산완료</span>`;
+      }
+
+      const quickMemo = `${exp.title} 정산 입금`.replace(/'/g, "\\'");
+      const onClickAction = mode === 'overview'
+        ? `prefillOverviewReimburse('${exp.payer}', ${info.remainingAmount}, '${quickMemo}')`
+        : `prefillPartnerReimburse(${info.remainingAmount}, '${quickMemo}')`;
+
+      if (info.status === 'partial') {
+        return `
+          <div class="flex flex-col items-center gap-1">
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium tabular-nums">
+              부분정산 (잔여 ${formatWon(info.remainingAmount)})
+            </span>
+            <button
+              type="button"
+              onclick="${onClickAction}"
+              class="text-[11px] font-semibold text-blue-600 hover:underline"
+            >
+              잔액 정산 입력
+            </button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="flex flex-col items-center gap-1">
+          <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium">미정산</span>
+          <button
+            type="button"
+            onclick="${onClickAction}"
+            class="text-[11px] font-semibold text-blue-600 hover:underline"
+          >
+            정산 입력
+          </button>
+        </div>
+      `;
+    }
+
+    // ==================== 렌더링: 회사 전체 대시보드 ====================
+    function renderOverview() {
+      renderMonthControls('overview');
+      const monthFilter = monthFilters.overview;
+      const categoryFilter = document.getElementById('expense-category-filter').value;
+      const payerFilter = document.getElementById('expense-payer-filter').value;
+      const periodLabel = monthFilter ? formatMonthShort(monthFilter) : '전체';
+
+      const totals = getCompanyTotals();
+      const settlementMap = getAdvanceSettlementMap();
+
+      // 상단 사내 유보금 KPI
+      document.getElementById('kpi-base-reserve').textContent = formatWon(totals.grossReserve);
+      const remainingEl = document.getElementById('kpi-remaining-reserve');
+      remainingEl.textContent = formatWon(totals.remainingReserve);
+      remainingEl.className = totals.remainingReserve < 0
+        ? 'font-bold text-rose-600 tabular-nums'
+        : 'font-bold text-blue-600 tabular-nums';
+
+      const cashEl = document.getElementById('kpi-cash-balance');
+      cashEl.textContent = formatWon(totals.cashBalance);
+      cashEl.className = totals.cashBalance < 0
+        ? 'font-bold text-rose-600 tabular-nums'
+        : 'font-bold text-slate-700 tabular-nums';
+
+      document.getElementById('kpi-reserve-breakdown').textContent =
+        `기초 유보금 ${formatWon(totals.baseReserve)} + 추가 입금 ${formatWon(totals.depositTotal)} · 미정산 선지출 ${formatWon(totals.totalUnsettledAdvance)}`;
+
+      // 기간 필터링된 데이터
+      const periodExpenses = state.expenses
+        .filter(item => matchesMonth(item.date, monthFilter))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const periodDividends = state.dividends
+        .filter(item => matchesMonth(item.date, monthFilter))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const periodDeposits = state.reserveDeposits
+        .filter(item => matchesMonth(item.date, monthFilter))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const periodReimbursements = state.reimbursements
+        .filter(item => matchesMonth(item.date, monthFilter))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const periodExpenseSum = periodExpenses.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      const periodDividendSum = periodDividends.reduce((s, x) => s + (Number(x.totalAmount) || 0), 0);
+
+      document.getElementById('kpi-expense-period-badge').textContent = periodLabel;
+      document.getElementById('kpi-total-expense').textContent = formatWon(periodExpenseSum);
+      document.getElementById('kpi-expense-meta').textContent =
+        `${periodExpenses.length}건 · 누적 미정산 ${formatWon(totals.totalUnsettledAdvance)}`;
+
+      document.getElementById('kpi-dividend-period-badge').textContent = periodLabel;
+      document.getElementById('kpi-total-dividend').textContent = formatWon(periodDividendSum);
+      document.getElementById('kpi-dividend-meta').textContent = `${periodDividends.length}회 배당 실행`;
+
+      // 동업자별 요약 카드
+      const cardsEl = document.getElementById('overview-partner-cards');
+      cardsEl.innerHTML = PARTNERS.map(p => {
+        const myDividend = periodDividends.reduce((s, d) => s + (Number(d.splits?.[p.id]) || 0), 0);
+        const myUnpaidDividend = state.dividends
+          .filter(d => !(d.paid?.[p.id]))
+          .reduce((s, d) => s + (Number(d.splits?.[p.id]) || 0), 0);
+        const reimbSummary = getPartnerReimbursementSummary(p.id);
+        const payableTotal = myUnpaidDividend + reimbSummary.unsettled;
+
+        return `
+          <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm hover:border-slate-300 transition">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl ${p.avatarBg} flex items-center justify-center text-sm font-bold">
+                  ${escapeHtml(p.name.slice(0, 1))}
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-slate-900">${escapeHtml(p.name)}</p>
+                  <p class="text-xs text-slate-500">지분율 ${p.share}%</p>
+                </div>
+              </div>
+              <button
+                onclick="selectPage('${p.id}')"
+                class="text-xs font-medium text-slate-600 hover:text-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 transition"
+              >
+                상세 보기 →
+              </button>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 space-y-1.5 text-xs">
+              <div class="flex justify-between">
+                <span class="text-slate-500">배당 수령액 (${escapeHtml(periodLabel)})</span>
+                <span class="font-semibold text-emerald-600 tabular-nums">${formatWon(myDividend)}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">메워줄 선지출 잔액</span>
+                <span class="font-semibold ${reimbSummary.unsettled > 0 ? 'text-amber-600' : 'text-slate-600'} tabular-nums">${formatWon(reimbSummary.unsettled)}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500">회사 정산 예정 총액</span>
+                <span class="font-bold ${payableTotal > 0 ? 'text-blue-600' : 'text-slate-700'} tabular-nums">${formatWon(payableTotal)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 배당 미리보기 갱신
+      updateDividendPreview();
+
+      // 유보금 추가 입금 내역 (2번 매장별 입금금액 날짜별 자동연동 포함)
+      const depositListEl = document.getElementById('deposit-list');
+      const periodDepositSum = periodDeposits.reduce((s, d) => s + (Number(d.amount) || 0), 0);
+      document.getElementById('deposit-total-badge').textContent = formatWon(periodDepositSum);
+
+      if (periodDeposits.length === 0) {
+        depositListEl.innerHTML = `
+          <div class="py-10 text-center text-xs text-slate-400">
+            기록된 추가 입금 내역이 없습니다.<br />2번 매장별 입출금에 입금을 등록하거나 상단의 <span class="text-emerald-600 font-medium">+ 유보금 입금</span>을 이용해 보세요.
+          </div>
+        `;
+      } else {
+        depositListEl.innerHTML = periodDeposits.map(item => `
+          <div class="py-2.5 flex items-center justify-between gap-3 ${item.autoSynced ? 'bg-emerald-50/50 -mx-2 px-2 rounded-lg' : ''}">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${item.autoSynced ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">매장입금 자동</span>' : ''}
+                <p class="text-sm font-medium text-slate-800 truncate" title="${escapeHtml(item.memo)}">${escapeHtml(item.memo)}</p>
+              </div>
+              <p class="text-xs text-slate-400 tabular-nums mt-0.5">${escapeHtml(item.date)}${renderAuthorChip(item.author)}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-sm font-semibold text-emerald-600 tabular-nums">+${formatWon(item.amount)}</span>
+              ${item.autoSynced
+                ? `<button
+                    type="button"
+                    onclick="window.LumieBridge?.requestOpenModule('store-ledger')"
+                    class="text-[11px] font-semibold text-emerald-700 bg-white border border-emerald-200 hover:bg-emerald-50 px-2 py-0.5 rounded-md"
+                    title="2번 매장별 입출금에서 확인"
+                  >
+                    2번 입출금
+                  </button>`
+                : `<button
+                    onclick="deleteReserveDeposit('${item.id}')"
+                    class="text-xs text-slate-400 hover:text-rose-500 px-1"
+                    title="삭제"
+                  >
+                    삭제
+                  </button>`
+              }
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // 회사 → 개인 정산 입금 상태 카드 & 테이블
+      const periodReimbSum = periodReimbursements.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      document.getElementById('reimburse-history-summary').textContent =
+        `${periodLabel} 정산 입금 ${formatWon(periodReimbSum)}`;
+
+      document.getElementById('overview-reimburse-status').innerHTML = PARTNERS.map(p => {
+        const s = getPartnerReimbursementSummary(p.id);
+        const hasBalance = s.unsettled > 0;
+        return `
+          <div class="rounded-xl border ${hasBalance ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200 bg-slate-50/50'} p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-slate-800">${escapeHtml(p.name)}</span>
+                <span class="text-[11px] text-slate-400">선지출 ${formatWon(s.totalAdvance)} · 입금 ${formatWon(s.totalReimbursed)}</span>
+              </div>
+              <p class="text-sm font-bold mt-1 tabular-nums ${hasBalance ? 'text-amber-700' : 'text-emerald-600'}">
+                ${hasBalance ? `메워줄 돈 ${formatWon(s.unsettled)}` : s.overpaid > 0 ? `초과 입금 ${formatWon(s.overpaid)}` : '정산 완료 (0원)'}
+              </p>
+            </div>
+            ${hasBalance ? `
+              <button
+                type="button"
+                onclick="prefillOverviewReimburse('${p.id}', ${s.unsettled}, '${escapeHtml(p.name)} 선지출 전액 정산 입금')"
+                class="shrink-0 text-xs px-2.5 py-1.5 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition"
+              >
+                전액 채우기
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const reimbTbody = document.getElementById('reimburse-table-body');
+      if (periodReimbursements.length === 0) {
+        reimbTbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="px-5 py-8 text-center text-sm text-slate-400">
+              해당 기간의 회사 → 개인 정산 입금 내역이 없습니다.
+            </td>
+          </tr>
+        `;
+      } else {
+        reimbTbody.innerHTML = periodReimbursements.map(r => {
+          const partner = getPartnerById(r.partnerId);
+          return `
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-5 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(r.date)}</td>
+              <td class="px-5 py-3.5 whitespace-nowrap">
+                <span class="text-xs px-2.5 py-1 rounded-full font-semibold ${partner ? partner.badgeBg : 'bg-slate-100 text-slate-700'}">
+                  ${escapeHtml(partner ? partner.name : r.partnerId)}
+                </span>
+              </td>
+              <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(r.memo)}${renderAuthorChip(r.author)}</td>
+              <td class="px-5 py-3.5 text-right font-bold text-blue-600 tabular-nums whitespace-nowrap">${formatWon(r.amount)}</td>
+              <td class="px-5 py-3.5 text-center whitespace-nowrap">
+                <button
+                  onclick="deleteReimbursement('${r.id}')"
+                  class="text-xs text-slate-400 hover:text-rose-600 font-medium"
+                >
+                  삭제
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // 배당 이력 테이블
+      document.getElementById('dividend-history-count').textContent = `${periodDividends.length}건`;
+      const dividendTbody = document.getElementById('dividend-table-body');
+
+      if (periodDividends.length === 0) {
+        dividendTbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="px-5 py-10 text-center text-sm text-slate-400">
+              해당 기간의 배당 실행 이력이 없습니다.
+            </td>
+          </tr>
+        `;
+      } else {
+        dividendTbody.innerHTML = periodDividends.map(d => {
+          const renderSplitCell = (partnerId) => {
+            const val = d.splits?.[partnerId] || 0;
+            const isPaid = Boolean(d.paid?.[partnerId]);
+            return `
+              <td class="px-5 py-3.5 text-right">
+                <div class="font-medium text-slate-800 tabular-nums">${formatWon(val)}</div>
+                <button
+                  onclick="toggleDividendPaid('${d.id}', '${partnerId}')"
+                  class="mt-1 text-[11px] px-2 py-0.5 rounded-full font-medium transition ${
+                    isPaid
+                      ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                      : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                  }"
+                >
+                  ${isPaid ? '지급완료' : '미지급'}
+                </button>
+              </td>
+            `;
+          };
+
+          return `
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-5 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(d.date)}</td>
+              <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(d.memo)}${renderAuthorChip(d.author)}</td>
+              <td class="px-5 py-3.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${formatWon(d.totalAmount)}</td>
+              ${renderSplitCell('shin')}
+              ${renderSplitCell('moon')}
+              ${renderSplitCell('eun')}
+              <td class="px-5 py-3.5 text-center whitespace-nowrap">
+                <button
+                  onclick="deleteDividend('${d.id}')"
+                  class="text-xs text-slate-400 hover:text-rose-600 font-medium"
+                >
+                  삭제
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // 지출 테이블 (카테고리/결제자 추가 필터)
+      const filteredExpenses = periodExpenses.filter(item => {
+        if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
+        if (payerFilter !== 'all' && item.payer !== payerFilter) return false;
+        return true;
+      });
+
+      const expenseTbody = document.getElementById('expense-table-body');
+      if (filteredExpenses.length === 0) {
+        expenseTbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="px-5 py-10 text-center text-sm text-slate-400">
+              조건에 맞는 회사 지출 내역이 없습니다.
+            </td>
+          </tr>
+        `;
+      } else {
+        expenseTbody.innerHTML = filteredExpenses.map(exp => `
+          <tr class="hover:bg-slate-50/70 transition">
+            <td class="px-5 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(exp.date)}</td>
+            <td class="px-5 py-3.5">
+              <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">${escapeHtml(exp.category)}</span>
+            </td>
+            <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(exp.title)}${renderAuthorChip(exp.author)}</td>
+            <td class="px-5 py-3.5 text-slate-600 whitespace-nowrap">${escapeHtml(getPayerLabel(exp.payer))}</td>
+            <td class="px-5 py-3.5 text-right font-semibold text-rose-600 tabular-nums whitespace-nowrap">${formatWon(exp.amount)}</td>
+            <td class="px-5 py-3.5 text-center whitespace-nowrap">${renderAdvanceStatusCell(exp, settlementMap[exp.id], 'overview')}</td>
+            <td class="px-5 py-3.5 text-center whitespace-nowrap">
+              <button
+                onclick="deleteExpense('${exp.id}')"
+                class="text-xs text-slate-400 hover:text-rose-600 font-medium"
+              >
+                삭제
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    // ==================== 렌더링: 회사 전체 입출금 내역 ====================
+    function buildUnifiedLedgerEntries() {
+      const entries = [];
+
+      state.reserveDeposits.forEach((item, idx) => {
+        entries.push({
+          id: item.id,
+          sourceType: 'deposit',
+          autoSynced: Boolean(item.autoSynced),
+          author: item.author || '신인수',
+          date: item.date || '',
+          order: idx,
+          category: item.autoSynced ? '매장입금(자동)' : '유보금 입금',
+          subLabel: item.autoSynced ? '2번 매장별 입출금 연동' : '회사 계좌 입금',
+          title: item.memo || '유보금 입금',
+          inAmount: Number(item.amount) || 0,
+          outAmount: 0,
+          cashOut: 0,
+          isPersonalAdvance: false
+        });
+      });
+
+      state.expenses.forEach((item, idx) => {
+        const isPersonal = item.payer !== 'company';
+        const amt = Number(item.amount) || 0;
+        entries.push({
+          id: item.id,
+          sourceType: 'expense',
+          author: item.author || '신인수',
+          date: item.date || '',
+          order: idx,
+          category: item.category || '기타',
+          subLabel: getPayerLabel(item.payer),
+          title: item.title || '',
+          inAmount: 0,
+          outAmount: amt,
+          cashOut: isPersonal ? 0 : amt, // 개인 선지출은 실제 회사 통장에서 아직 안 나감
+          isPersonalAdvance: isPersonal
+        });
+      });
+
+      state.reimbursements.forEach((item, idx) => {
+        const partner = getPartnerById(item.partnerId);
+        const amt = Number(item.amount) || 0;
+        entries.push({
+          id: item.id,
+          sourceType: 'reimbursement',
+          author: item.author || '신인수',
+          date: item.date || '',
+          order: idx,
+          category: '선지출 정산 입금',
+          subLabel: `회사 → ${partner ? partner.name : item.partnerId}`,
+          title: item.memo || '선지출 정산 입금',
+          inAmount: 0,
+          outAmount: amt,
+          cashOut: amt, // 실제 회사 통장에서 개인 계좌로 출금됨
+          isPersonalAdvance: false
+        });
+      });
+
+      state.dividends.forEach((item, idx) => {
+        const amt = Number(item.totalAmount) || 0;
+        entries.push({
+          id: item.id,
+          sourceType: 'dividend',
+          author: item.author || '신인수',
+          date: item.date || '',
+          order: idx,
+          category: '배당 지급',
+          subLabel: '신인수·김문철·김은순',
+          title: item.memo || '정기 배당',
+          inAmount: 0,
+          outAmount: amt,
+          cashOut: amt,
+          isPersonalAdvance: false
+        });
+      });
+
+      // 날짜 오름차순으로 실제 회사 통장 누적 잔액 계산 (기초 유보금부터 시작)
+      entries.sort((a, b) => {
+        const cmp = (a.date || '').localeCompare(b.date || '');
+        if (cmp !== 0) return cmp;
+        const typeOrder = { deposit: 0, expense: 1, reimbursement: 2, dividend: 3 };
+        if (typeOrder[a.sourceType] !== typeOrder[b.sourceType]) {
+          return typeOrder[a.sourceType] - typeOrder[b.sourceType];
+        }
+        return b.order - a.order;
+      });
+
+      let running = Number(state.baseReserve) || 0;
+      entries.forEach(entry => {
+        running += entry.inAmount - entry.cashOut;
+        entry.balance = running;
+      });
+
+      // 화면 표시는 최신순
+      return entries.reverse();
+    }
+
+    function deleteLedgerEntry(sourceType, id) {
+      if (sourceType === 'deposit') {
+        deleteReserveDeposit(id);
+      } else if (sourceType === 'expense') {
+        deleteExpense(id);
+      } else if (sourceType === 'reimbursement') {
+        deleteReimbursement(id);
+      } else if (sourceType === 'dividend') {
+        deleteDividend(id);
+      }
+    }
+
+    function renderLedgerPage() {
+      renderMonthControls('ledger');
+      const monthFilter = monthFilters.ledger;
+      const typeFilter = document.getElementById('ledger-type-filter').value;
+      const categoryFilter = document.getElementById('ledger-category-filter').value;
+      const searchQuery = (document.getElementById('ledger-search-input').value || '').trim().toLowerCase();
+      const periodLabel = monthFilter ? formatMonthShort(monthFilter) : '전체';
+
+      const allEntries = buildUnifiedLedgerEntries();
+      const periodEntries = allEntries.filter(item => matchesMonth(item.date, monthFilter));
+
+      // 기간 KPI 계산 (실제 회사 통장 출금 기준)
+      const periodIn = periodEntries.reduce((s, e) => s + e.inAmount, 0);
+      const periodInCount = periodEntries.filter(e => e.inAmount > 0).length;
+      const periodDirectExpenseOut = periodEntries
+        .filter(e => e.sourceType === 'expense' && !e.isPersonalAdvance)
+        .reduce((s, e) => s + e.cashOut, 0);
+      const periodReimbOut = periodEntries
+        .filter(e => e.sourceType === 'reimbursement')
+        .reduce((s, e) => s + e.cashOut, 0);
+      const periodDividendOut = periodEntries
+        .filter(e => e.sourceType === 'dividend')
+        .reduce((s, e) => s + e.cashOut, 0);
+      const periodCashOut = periodDirectExpenseOut + periodReimbOut + periodDividendOut;
+      const periodNet = periodIn - periodCashOut;
+
+      const totals = getCompanyTotals();
+
+      document.getElementById('ledger-period-badge-in').textContent = periodLabel;
+      document.getElementById('ledger-period-badge-out').textContent = periodLabel;
+      document.getElementById('ledger-kpi-in').textContent = `+${formatWon(periodIn)}`;
+      document.getElementById('ledger-kpi-in-sub').textContent = `${periodInCount}건 입금`;
+      document.getElementById('ledger-kpi-out').textContent = `-${formatWon(periodCashOut)}`;
+      document.getElementById('ledger-kpi-out-sub').textContent =
+        `직지출 ${formatWon(periodDirectExpenseOut)} · 정산 ${formatWon(periodReimbOut)} · 배당 ${formatWon(periodDividendOut)}`;
+
+      const netEl = document.getElementById('ledger-kpi-net');
+      netEl.textContent = `${periodNet >= 0 ? '+' : ''}${formatWon(periodNet)}`;
+      netEl.className = `text-2xl font-bold mt-2 tabular-nums ${
+        periodNet > 0 ? 'text-emerald-600' : periodNet < 0 ? 'text-rose-600' : 'text-slate-900'
+      }`;
+      document.getElementById('ledger-kpi-count').textContent = `총 ${periodEntries.length}건 기록`;
+
+      const balEl = document.getElementById('ledger-kpi-balance');
+      balEl.textContent = formatWon(totals.cashBalance);
+      balEl.className = `text-2xl font-bold mt-2 tabular-nums ${
+        totals.cashBalance < 0 ? 'text-rose-600' : 'text-blue-600'
+      }`;
+      document.getElementById('ledger-kpi-base').textContent =
+        `잔여 유보금 ${formatWon(totals.remainingReserve)} · 미정산 ${formatWon(totals.totalUnsettledAdvance)}`;
+
+      // 테이블 필터 적용
+      const filtered = periodEntries.filter(entry => {
+        if (typeFilter !== 'all' && entry.sourceType !== typeFilter) return false;
+        if (categoryFilter !== 'all') {
+          if (entry.sourceType !== 'expense' || entry.category !== categoryFilter) return false;
+        }
+        if (searchQuery) {
+          const hay = `${entry.title} ${entry.category} ${entry.subLabel} ${entry.date} ${entry.author || ''}`.toLowerCase();
+          if (!hay.includes(searchQuery)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById('ledger-table-body');
+      const showBaseRow = !monthFilter && totals.baseReserve > 0 && (typeFilter === 'all' || typeFilter === 'deposit') && categoryFilter === 'all' && !searchQuery;
+
+      if (filtered.length === 0 && !showBaseRow) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="px-5 py-12 text-center text-sm text-slate-400">
+              조건에 해당하는 회사 입출금 내역이 없습니다.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      const getTypeBadge = (entry) => {
+        if (entry.sourceType === 'deposit') {
+          return entry.autoSynced
+            ? '<span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-medium">매장입금</span>'
+            : '<span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">입금</span>';
+        }
+        if (entry.sourceType === 'reimbursement') {
+          return '<span class="text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium">정산입금</span>';
+        }
+        if (entry.sourceType === 'dividend') {
+          return '<span class="text-xs px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">배당</span>';
+        }
+        if (entry.isPersonalAdvance) {
+          return '<span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium">개인대납</span>';
+        }
+        return '<span class="text-xs px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-medium">지출</span>';
+      };
+
+      const rowsHtml = filtered.map(entry => {
+        const outHtml = entry.isPersonalAdvance
+          ? `
+            <div class="font-medium text-amber-600 tabular-nums">${formatWon(entry.outAmount)}</div>
+            <div class="text-[10px] text-slate-400">개인 선지출 (통장 미출금)</div>
+          `
+          : entry.cashOut > 0
+            ? `<span class="font-semibold text-rose-600 tabular-nums">-${formatWon(entry.cashOut)}</span>`
+            : `<span class="text-slate-400">-</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50/70 transition ${entry.autoSynced ? 'bg-emerald-50/30' : ''}">
+            <td class="px-5 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(entry.date)}</td>
+            <td class="px-5 py-3.5 whitespace-nowrap">${getTypeBadge(entry)}</td>
+            <td class="px-5 py-3.5 whitespace-nowrap">
+              <div class="text-xs font-semibold text-slate-700">${escapeHtml(entry.category)}</div>
+              <div class="text-[11px] text-slate-400">${escapeHtml(entry.subLabel)}</div>
+            </td>
+            <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(entry.title)}${renderAuthorChip(entry.author)}</td>
+            <td class="px-5 py-3.5 text-right font-semibold text-emerald-600 tabular-nums whitespace-nowrap">
+              ${entry.inAmount > 0 ? `+${formatWon(entry.inAmount)}` : '-'}
+            </td>
+            <td class="px-5 py-3.5 text-right whitespace-nowrap">${outHtml}</td>
+            <td class="px-5 py-3.5 text-right font-bold tabular-nums whitespace-nowrap ${
+              entry.balance < 0 ? 'text-rose-600' : 'text-slate-900'
+            }">
+              ${formatWon(entry.balance)}
+            </td>
+            <td class="px-5 py-3.5 text-center whitespace-nowrap">
+              ${entry.autoSynced
+                ? `<button
+                    type="button"
+                    onclick="window.LumieBridge?.requestOpenModule('store-ledger')"
+                    class="text-[11px] text-emerald-700 hover:underline font-semibold"
+                  >
+                    2번 입출금
+                  </button>`
+                : `<button
+                    onclick="deleteLedgerEntry('${entry.sourceType}', '${entry.id}')"
+                    class="text-xs text-slate-400 hover:text-rose-600 font-medium"
+                  >
+                    삭제
+                  </button>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const baseRowHtml = showBaseRow
+        ? `
+          <tr class="bg-slate-50/60">
+            <td class="px-5 py-3.5 text-slate-400 text-xs whitespace-nowrap">기초 설정</td>
+            <td class="px-5 py-3.5 whitespace-nowrap">
+              <span class="text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium">기초</span>
+            </td>
+            <td class="px-5 py-3.5 whitespace-nowrap">
+              <div class="text-xs font-semibold text-slate-700">사내 유보금</div>
+              <div class="text-[11px] text-slate-400">기초 설정 금액</div>
+            </td>
+            <td class="px-5 py-3.5 font-medium text-slate-700">회사 기초 사내 유보금</td>
+            <td class="px-5 py-3.5 text-right font-semibold text-emerald-600 tabular-nums whitespace-nowrap">+${formatWon(totals.baseReserve)}</td>
+            <td class="px-5 py-3.5 text-right text-slate-400 whitespace-nowrap">-</td>
+            <td class="px-5 py-3.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${formatWon(totals.baseReserve)}</td>
+            <td class="px-5 py-3.5 text-center text-xs text-slate-400 whitespace-nowrap">-</td>
+          </tr>
+        `
+        : '';
+
+      tbody.innerHTML = rowsHtml + baseRowHtml;
+    }
+
+    // ==================== 렌더링: 동업자별 페이지 ====================
+    function renderPartnerPage() {
+      const partner = getPartnerById(currentPage);
+      if (!partner) return;
+
+      renderMonthControls('partner');
+      const monthFilter = monthFilters.partner;
+      const settlementMap = getAdvanceSettlementMap();
+
+      // 헤더
+      const avatarEl = document.getElementById('partner-avatar');
+      avatarEl.className = `w-12 h-12 rounded-2xl flex items-center justify-center text-lg font-bold ${partner.avatarBg}`;
+      avatarEl.textContent = partner.name.slice(0, 1);
+      document.getElementById('partner-page-name').textContent = partner.name;
+      document.getElementById('partner-page-share').textContent = `지분율 ${partner.share}%`;
+      document.getElementById('partner-reimburse-heading').textContent = `회사 → ${partner.name} 정산 입금 (선지출 메워주기)`;
+
+      // 필터링된 데이터
+      const myDividends = state.dividends
+        .filter(d => matchesMonth(d.date, monthFilter))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const myAdvances = state.expenses
+        .filter(exp => exp.payer === partner.id && matchesMonth(exp.date, monthFilter))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const myReimbursements = state.reimbursements
+        .filter(r => r.partnerId === partner.id && matchesMonth(r.date, monthFilter))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const myPersonals = state.personalRecords
+        .filter(rec => rec.partnerId === partner.id && matchesMonth(rec.date, monthFilter))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      // KPI 계산
+      const dividendTotal = myDividends.reduce((s, d) => s + (Number(d.splits?.[partner.id]) || 0), 0);
+      const unpaidDividendPeriod = myDividends
+        .filter(d => !(d.paid?.[partner.id]))
+        .reduce((s, d) => s + (Number(d.splits?.[partner.id]) || 0), 0);
+
+      const periodAdvanceTotal = myAdvances.reduce((s, exp) => s + (Number(exp.amount) || 0), 0);
+      const periodReimbTotal = myReimbursements.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const reimbSummary = getPartnerReimbursementSummary(partner.id);
+
+      const contributionTotal = myPersonals
+        .filter(r => r.type === 'contribution')
+        .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const withdrawalTotal = myPersonals
+        .filter(r => r.type === 'withdrawal')
+        .reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const personalNet = contributionTotal - withdrawalTotal;
+
+      // 누적 받을 총액 (미지급 배당 + 미정산 선지출 잔액)
+      const allUnpaidDividend = state.dividends
+        .filter(d => !(d.paid?.[partner.id]))
+        .reduce((s, d) => s + (Number(d.splits?.[partner.id]) || 0), 0);
+      const totalPayable = allUnpaidDividend + reimbSummary.unsettled;
+
+      document.getElementById('partner-kpi-dividend').textContent = formatWon(dividendTotal);
+      document.getElementById('partner-kpi-dividend-sub').textContent = `미지급 ${formatWon(unpaidDividendPeriod)}`;
+
+      document.getElementById('partner-kpi-advance').textContent = formatWon(periodAdvanceTotal);
+      document.getElementById('partner-kpi-advance-sub').textContent =
+        `입금 받음 ${formatWon(periodReimbTotal)} · 누적 미정산 ${formatWon(reimbSummary.unsettled)}`;
+
+      document.getElementById('partner-kpi-personal').textContent = formatWon(personalNet);
+      document.getElementById('partner-kpi-personal-sub').textContent =
+        `출자 ${formatWon(contributionTotal)} · 가불 ${formatWon(withdrawalTotal)}`;
+
+      document.getElementById('partner-kpi-payable').textContent = formatWon(totalPayable);
+
+      const unsettledBadge = document.getElementById('partner-unsettled-badge');
+      if (reimbSummary.unsettled > 0) {
+        unsettledBadge.textContent = formatWon(reimbSummary.unsettled);
+        unsettledBadge.className = 'font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 tabular-nums';
+      } else if (reimbSummary.overpaid > 0) {
+        unsettledBadge.textContent = `초과 입금 ${formatWon(reimbSummary.overpaid)}`;
+        unsettledBadge.className = 'font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 tabular-nums';
+      } else {
+        unsettledBadge.textContent = '0원 (정산 완료)';
+        unsettledBadge.className = 'font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 tabular-nums';
+      }
+
+      // 1) 회사 → 개인 정산 입금 내역 테이블
+      const partnerReimbTbody = document.getElementById('partner-reimburse-tbody');
+      if (myReimbursements.length === 0) {
+        partnerReimbTbody.innerHTML = `
+          <tr>
+            <td colspan="4" class="px-5 py-8 text-center text-sm text-slate-400">
+              기록된 회사 정산 입금 내역이 없습니다.
+            </td>
+          </tr>
+        `;
+      } else {
+        partnerReimbTbody.innerHTML = myReimbursements.map(r => `
+          <tr class="hover:bg-slate-50/70 transition">
+            <td class="px-5 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(r.date)}</td>
+            <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(r.memo)}</td>
+            <td class="px-5 py-3.5 text-right font-bold text-blue-600 tabular-nums whitespace-nowrap">+${formatWon(r.amount)}</td>
+            <td class="px-5 py-3.5 text-center whitespace-nowrap">
+              <button
+                onclick="deleteReimbursement('${r.id}')"
+                class="text-xs text-slate-400 hover:text-rose-600 font-medium"
+              >
+                삭제
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // 2) 개인 선지출 테이블
+      document.getElementById('partner-advance-count').textContent = `${myAdvances.length}건`;
+      const advTbody = document.getElementById('partner-advance-tbody');
+      if (myAdvances.length === 0) {
+        advTbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="px-5 py-10 text-center text-sm text-slate-400">
+              등록된 개인 선지출 내역이 없습니다.
+            </td>
+          </tr>
+        `;
+      } else {
+        advTbody.innerHTML = myAdvances.map(exp => `
+          <tr class="hover:bg-slate-50/70 transition">
+            <td class="px-5 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(exp.date)}</td>
+            <td class="px-5 py-3.5">
+              <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">${escapeHtml(exp.category)}</span>
+            </td>
+            <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(exp.title)}</td>
+            <td class="px-5 py-3.5 text-right font-semibold text-amber-600 tabular-nums whitespace-nowrap">${formatWon(exp.amount)}</td>
+            <td class="px-5 py-3.5 text-center whitespace-nowrap">${renderAdvanceStatusCell(exp, settlementMap[exp.id], 'partner')}</td>
+            <td class="px-5 py-3.5 text-center whitespace-nowrap">
+              <button
+                onclick="deleteExpense('${exp.id}')"
+                class="text-xs text-slate-400 hover:text-rose-600 font-medium"
+              >
+                삭제
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // 3) 배당 수령 내역 테이블
+      document.getElementById('partner-dividend-count').textContent = `${myDividends.length}건`;
+      const divTbody = document.getElementById('partner-dividend-tbody');
+      if (myDividends.length === 0) {
+        divTbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="px-5 py-10 text-center text-sm text-slate-400">
+              배당 수령 내역이 없습니다.
+            </td>
+          </tr>
+        `;
+      } else {
+        divTbody.innerHTML = myDividends.map(d => {
+          const myShareAmount = d.splits?.[partner.id] || 0;
+          const isPaid = Boolean(d.paid?.[partner.id]);
+          return `
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-5 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(d.date)}</td>
+              <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(d.memo)}</td>
+              <td class="px-5 py-3.5 text-right text-slate-500 tabular-nums whitespace-nowrap">${formatWon(d.totalAmount)}</td>
+              <td class="px-5 py-3.5 text-right font-bold text-emerald-600 tabular-nums whitespace-nowrap">${formatWon(myShareAmount)}</td>
+              <td class="px-5 py-3.5 text-center whitespace-nowrap">
+                <button
+                  onclick="toggleDividendPaid('${d.id}', '${partner.id}')"
+                  class="text-xs px-2.5 py-1 rounded-full font-medium transition ${
+                    isPaid
+                      ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                      : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                  }"
+                >
+                  ${isPaid ? '지급완료' : '미지급'}
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // 4) 개인 출자 / 가불 / 기타 자금 테이블
+      document.getElementById('partner-personal-count').textContent = `${myPersonals.length}건`;
+      const perTbody = document.getElementById('partner-personal-tbody');
+      const typeMap = {
+        contribution: { label: '출자금', badge: 'bg-blue-50 text-blue-700', amountClass: 'text-blue-600', prefix: '+' },
+        withdrawal: { label: '가불 / 선인출', badge: 'bg-rose-50 text-rose-700', amountClass: 'text-rose-600', prefix: '-' },
+        note: { label: '기타 메모', badge: 'bg-slate-100 text-slate-600', amountClass: 'text-slate-700', prefix: '' }
+      };
+
+      if (myPersonals.length === 0) {
+        perTbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="px-5 py-10 text-center text-sm text-slate-400">
+              등록된 개인 출자·가불 기록이 없습니다.
+            </td>
+          </tr>
+        `;
+      } else {
+        perTbody.innerHTML = myPersonals.map(rec => {
+          const info = typeMap[rec.type] || typeMap.note;
+          return `
+            <tr class="hover:bg-slate-50/70 transition">
+              <td class="px-5 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(rec.date)}</td>
+              <td class="px-5 py-3.5">
+                <span class="text-xs px-2.5 py-0.5 rounded-full font-medium ${info.badge}">${info.label}</span>
+              </td>
+              <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(rec.memo)}</td>
+              <td class="px-5 py-3.5 text-right font-semibold tabular-nums whitespace-nowrap ${info.amountClass}">
+                ${info.prefix}${formatWon(rec.amount)}
+              </td>
+              <td class="px-5 py-3.5 text-center whitespace-nowrap">
+                <button
+                  onclick="deletePersonalRecord('${rec.id}')"
+                  class="text-xs text-slate-400 hover:text-rose-600 font-medium"
+                >
+                  삭제
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    // ==================== 데이터 백업 / 불러오기 / 초기화 ====================
+    function exportData() {
+      const payload = {
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        partners: PARTNERS.map(({ id, name, share }) => ({ id, name, share })),
+        data: state
+      };
+
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `동업자금관리_백업_${getTodayString()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('백업 파일(.json)이 저장되었습니다.');
+    }
+
+    function importData(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const incoming = parsed.data ? parsed.data : parsed;
+
+          if (
+            typeof incoming !== 'object' ||
+            incoming === null ||
+            !Array.isArray(incoming.dividends) ||
+            !Array.isArray(incoming.expenses)
+          ) {
+            throw new Error('올바른 백업 파일 형식이 아닙니다.');
+          }
+
+          const normalized = normalizeState(incoming);
+          const ok = await openConfirmModal({
+            title: '백업 파일로 현재 데이터를 덮어쓸까요?',
+            subtitle: '불러오기를 진행하면 현재 브라우저에 저장된 데이터가 모두 교체됩니다.',
+            amount: normalized.baseReserve,
+            amountLabel: '백업 파일의 기초 유보금',
+            details: [
+              { label: '파일명', value: file.name },
+              { label: '유보금 추가 입금', value: `${normalized.reserveDeposits.length}건` },
+              { label: '회사 지출 / 선지출', value: `${normalized.expenses.length}건` },
+              { label: '회사 → 개인 정산 입금', value: `${normalized.reimbursements.length}건` },
+              { label: '배당 이력', value: `${normalized.dividends.length}건` },
+              { label: '개인 출자·가불 기록', value: `${normalized.personalRecords.length}건` }
+            ],
+            warning: '현재 입력된 데이터를 보존하려면 취소 후 먼저 "백업 저장"을 눌러 주세요.',
+            confirmText: '덮어쓰기 및 불러오기',
+            variant: 'danger'
+          });
+          if (!ok) {
+            event.target.value = '';
+            return;
+          }
+
+          state = normalized;
+          saveState();
+          selectPage(currentPage);
+          showToast('백업 데이터를 성공적으로 불러왔습니다.');
+        } catch (err) {
+          alert(`불러오기 실패: ${err.message}`);
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    async function resetAllData() {
+      const totals = getCompanyTotals();
+      const ok = await openConfirmModal({
+        title: '전체 데이터를 정말 초기화할까요?',
+        subtitle: '모든 사내 유보금, 입금, 지출, 정산 입금, 배당 및 개인 자금 기록이 완전히 삭제됩니다.',
+        details: [
+          { label: '현재 총 사내 유보금', value: formatWonWithKorean(totals.grossReserve) },
+          { label: '회사 지출 / 선지출', value: `${state.expenses.length}건` },
+          { label: '정산 입금 / 배당', value: `${state.reimbursements.length}건 / ${state.dividends.length}건` }
+        ],
+        warning: '이 작업은 절대 되돌릴 수 없습니다. 초기화 전 반드시 왼쪽 하단의 "백업 저장"으로 백업해 두세요.',
+        confirmText: '전체 초기화 실행',
+        variant: 'danger',
+        requireKeyword: '초기화'
+      });
+      if (!ok) return;
+
+      state = createEmptyState();
+      saveState();
+      selectPage('overview');
+      showToast('전체 데이터가 초기화되었습니다.');
+    }
+
+    // ==================== 초기화 ====================
+    function populateCategorySelects() {
+      const fill = (id, includeAllLabel) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const options = [];
+        if (includeAllLabel) {
+          options.push(`<option value="all">${includeAllLabel}</option>`);
+        }
+        EXPENSE_CATEGORIES.forEach(cat => {
+          options.push(`<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`);
+        });
+        el.innerHTML = options.join('');
+      };
+
+      fill('expense-category', null);
+      fill('expense-category-filter', '전체 분류');
+      fill('ledger-category-filter', '전체 지출 분류');
+      fill('partner-advance-category', null);
+    }
+
+    function syncAndReloadPartnership(notifyText = '') {
+      try {
+        window.LumieBridge?.syncStorePaymentsToPartnership();
+      } catch {}
+      state = loadState();
+      updateOperatorBanner();
+      renderSidebar();
+      renderCurrentPage();
+      if (notifyText) showToast(notifyText);
+    }
+
+    function init() {
+      const today = getTodayString();
+      document.getElementById('dividend-date').value = today;
+      document.getElementById('expense-date').value = today;
+      document.getElementById('deposit-date').value = today;
+      document.getElementById('reimburse-date').value = today;
+      document.getElementById('partner-reimburse-date').value = today;
+      document.getElementById('partner-advance-date').value = today;
+      document.getElementById('personal-date').value = today;
+
+      populateCategorySelects();
+      syncAndReloadPartnership();
+
+      window.addEventListener('message', (e) => {
+        const msg = e.data;
+        if (!msg || !msg._lumie) return;
+        if (msg.type === 'lumie:author-changed') {
+          updateOperatorBanner();
+        } else if (
+          msg.type === 'lumie:store-ledger-updated' ||
+          msg.type === 'lumie:partnership-updated' ||
+          msg.type === 'lumie:module-activated'
+        ) {
+          syncAndReloadPartnership(
+            msg.type === 'lumie:partnership-updated' && msg.reason === 'store-payments-synced'
+              ? '2번 매장별 입금 내역이 날짜별 유보금 입금에 자동 반영되었습니다.'
+              : ''
+          );
+        }
+      });
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY || e.key === 'shin_kim_store_ledger_v2') {
+          syncAndReloadPartnership();
+        }
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>

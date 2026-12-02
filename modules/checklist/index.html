@@ -815,6 +815,7 @@
       };
       safeSet(FX_KEY, fxRates);
       calcFX();
+      window.LumieBridge?.broadcast?.({ type: 'lumie:checklist-updated', reason: 'fx-saved' });
     }
 
     function calcFX() {
@@ -832,11 +833,13 @@
     function saveData() {
       safeSet(STORAGE_KEY, data);
       updateProgress();
+      window.LumieBridge?.broadcast?.({ type: 'lumie:checklist-updated', reason: 'data-saved' });
     }
 
     function saveVendors() {
       safeSet(VENDOR_KEY, vendors);
       renderVendors();
+      window.LumieBridge?.broadcast?.({ type: 'lumie:checklist-updated', reason: 'vendors-saved' });
     }
 
     function updateProgress() {
@@ -1364,8 +1367,19 @@
     }
 
     window.addEventListener('message', (e) => {
-      if (e.data && e.data._lumie && (e.data.type === 'lumie:author-changed' || e.data.type === 'lumie:module-activated')) {
-        refreshChecklistOp();
+      if (e.data && e.data._lumie) {
+        if (e.data.type === 'lumie:author-changed' || e.data.type === 'lumie:module-activated') {
+          refreshChecklistOp();
+        } else if (e.data.type === 'lumie:cloud-pulled') {
+          data = safeGet(STORAGE_KEY, JSON.parse(JSON.stringify(DEFAULT_DATA)));
+          vendors = safeGet(VENDOR_KEY, []);
+          fxRates = safeGet(FX_KEY, { krw: 195, twd: 4.5, hkd: 1.08 });
+          initFX();
+          renderTabs();
+          renderList();
+          renderVendors();
+          refreshChecklistOp();
+        }
       }
     });
 

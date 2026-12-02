@@ -2,6 +2,7 @@
   "use strict";
 
   const B = window.LumieBridge;
+  const C = window.LumieCloud;
   if (!B) return;
 
   const MODULE_PATHS = {
@@ -40,7 +41,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       el.hidden = true;
-    }, 3400);
+    }, 3600);
   }
 
   function escapeHtml(str) {
@@ -50,6 +51,23 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function formatBackupDate(iso) {
+    if (!iso) return "-";
+    try {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      const y = d.getFullYear();
+      const mo = String(d.getMonth() + 1).padStart(2, "0");
+      const da = String(d.getDate()).padStart(2, "0");
+      const hh = String(d.getHours()).padStart(2, "0");
+      const mm = String(d.getMinutes()).padStart(2, "0");
+      const ss = String(d.getSeconds()).padStart(2, "0");
+      return `${y}-${mo}-${da} ${hh}:${mm}:${ss}`;
+    } catch {
+      return String(iso);
+    }
   }
 
   // ──────────────────────────────
@@ -83,6 +101,11 @@
     document.querySelectorAll(".admin-only-el").forEach((el) => {
       el.hidden = isFactoryOnly;
     });
+
+    const factoryLiveBar = $("factoryLiveBar");
+    if (factoryLiveBar) {
+      factoryLiveBar.hidden = !(isFactoryOnly && C && C.isConfigured());
+    }
 
     document.querySelectorAll(".menu-card[data-module]").forEach((card) => {
       const mod = card.dataset.module;
@@ -424,6 +447,309 @@
   }
 
   // ──────────────────────────────
+  // 실시간 클라우드 동기화 상태 & 저장/불러오기
+  // ──────────────────────────────
+  function refreshCloudStatusUI(statusObj) {
+    const st = statusObj || (C ? C.getStatus() : { state: "local", message: "로컬 저장 중 · 클라우드 연결" });
+    const state = st.state || "local";
+    const msg = st.message || "로컬 저장 중 · 클라우드 연결";
+
+    const homeBtn = $("homeCloudStatusBtn");
+    const homeDot = $("homeCloudDot");
+    const homeText = $("homeCloudStatusText");
+    if (homeBtn) homeBtn.dataset.state = state;
+    if (homeDot) homeDot.className = `cloud-dot dot-${state}`;
+    if (homeText) {
+      homeText.textContent =
+        state === "local" && C && !C.isConfigured()
+          ? "로컬 전용 · 클라우드 연결하기"
+          : msg;
+    }
+
+    const wsBtn = $("wsCloudStatusBtn");
+    const wsDot = $("wsCloudDot");
+    const wsLabel = $("wsCloudLabel");
+    if (wsBtn) wsBtn.dataset.state = state;
+    if (wsDot) wsDot.className = `cloud-dot cloud-dot-sm dot-${state}`;
+    if (wsLabel) {
+      wsLabel.textContent =
+        state === "connected"
+          ? "실시간"
+          : state === "syncing"
+            ? "동기화중"
+            : state === "error"
+              ? "오류"
+              : "클라우드";
+    }
+
+    const factoryBar = $("factoryLiveBar");
+    const factoryDot = $("factoryCloudDot");
+    const factoryText = $("factoryCloudText");
+    const isFactoryOnly = Boolean(B.getSessionAuthor() && B.isFactoryViewer(B.getSessionAuthor()));
+    if (factoryBar) {
+      factoryBar.hidden = !(isFactoryOnly && C && C.isConfigured());
+    }
+    if (factoryDot) factoryDot.className = `cloud-dot dot-${state}`;
+    if (factoryText) {
+      factoryText.textContent =
+        state === "connected"
+          ? `실시간 자동 수신 중 · ${msg}`
+          : state === "syncing"
+            ? "최신 작업지시 확인 중..."
+            : msg;
+    }
+
+    const modalBanner = $("cloudModalStatusBanner");
+    const modalDot = $("cloudModalDot");
+    const modalText = $("cloudModalStatusText");
+    if (modalBanner) modalBanner.dataset.state = state;
+    if (modalDot) modalDot.className = `cloud-dot dot-${state}`;
+    if (modalText) modalText.textContent = msg;
+  }
+
+  async function handleManualSaveSync() {
+    if (!C) return;
+    if (B.isFactoryViewer(B.getSessionAuthor())) {
+      showToast("공장 열람 전용 계정은 저장/수정을 할 수 없습니다.");
+      return;
+    }
+    const res = await C.pushNow({ silent: false, createLocalCheckpoint: true });
+    refreshHomeSummary();
+    if (!$("backupModal").hidden) {
+      renderLocalBackupsList();
+    }
+    if (res.ok && !res.localOnly) {
+      showToast("💾 전체 저장 & 실시간 클라우드 동기화 완료! 다른 컴퓨터에 즉시 반영됩니다.");
+    } else if (res.ok && res.localOnly) {
+      showToast("💾 이 컴퓨터에 안전 저장 완료! 다른 컴퓨터와 공유하려면 [클라우드 연결하기]를 눌러주세요.");
+    } else {
+      showToast(`⚠️ 저장 중 오류: ${res.error || "네트워크 상태를 확인해 주세요."}`);
+    }
+  }
+
+  async function handleManualPullSync() {
+    if (!C) return;
+    if (!C.isConfigured()) {
+      openCloudModal();
+      showToast("먼저 클라우드를 1회 연결하면 다른 컴퓨터의 변경사항을 즉시 불러올 수 있습니다.");
+      return;
+    }
+    const res = await C.pullNow({ silent: false, onlyIfNewer: false });
+    refreshHomeSummary();
+    if (res.ok && res.updated) {
+      showToast(`🔄 '${res.updatedBy || "팀원"}'님이 저장한 최신 데이터를 불러왔습니다!`);
+    } else if (res.ok && res.empty) {
+      showToast("클라우드에 아직 저장된 데이터가 없습니다. [전체 저장]을 눌러 먼저 올려주세요.");
+    } else if (res.ok) {
+      showToast("✅ 이미 가장 최신 데이터 상태입니다.");
+    } else {
+      showToast(`⚠️ 최신 불러오기 실패: ${res.error || "네트워크 확인"}`);
+    }
+  }
+
+  // ──────────────────────────────
+  // 🛡️ 3중 안전 백업 공간 모달 (관리자 전용)
+  // ──────────────────────────────
+  function renderLocalBackupsList() {
+    const container = $("localBackupList");
+    if (!container || !C) return;
+    const items = C.listLocalBackups();
+    if (items.length === 0) {
+      container.innerHTML = `<div class="backup-empty">저장된 브라우저 안전 백업이 아직 없습니다.<br />위 [브라우저 안전백업 저장] 또는 [전체 저장]을 누르면 자동 보관됩니다.</div>`;
+      return;
+    }
+    container.innerHTML = items
+      .map(
+        (item) => `
+          <div class="backup-row">
+            <div class="backup-row-info">
+              <div class="backup-row-label">${escapeHtml(item.label)}</div>
+              <div class="backup-row-meta">
+                <span>👤 ${escapeHtml(item.createdBy || "-")}</span>
+                <span>🕒 ${escapeHtml(formatBackupDate(item.createdAt))}</span>
+              </div>
+            </div>
+            <div class="backup-row-actions">
+              <button type="button" class="btn-mini btn-mini-primary" data-restore-local="${escapeHtml(item.id)}">복원</button>
+              <button type="button" class="btn-mini btn-mini-danger" data-delete-local="${escapeHtml(item.id)}">삭제</button>
+            </div>
+          </div>
+        `
+      )
+      .join("");
+  }
+
+  async function renderCloudBackupsList() {
+    const container = $("cloudBackupList");
+    if (!container || !C) return;
+    if (!C.isConfigured()) {
+      container.innerHTML = `
+        <div class="backup-empty">
+          클라우드가 아직 연결되지 않았습니다.<br />
+          클라우드를 연결하면 컴퓨터가 고장나도 안전하게 복원할 수 있는 <strong>영구 클라우드 백업 공간</strong>이 열립니다.<br />
+          <button type="button" class="btn-primary btn-sm" style="margin-top:10px;" data-open-cloud-from-backup="1">☁️ 클라우드 연결하러 가기</button>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = `<div class="backup-empty">클라우드 백업 목록 불러오는 중...</div>`;
+    const res = await C.listCloudBackups();
+    if (!res.ok) {
+      container.innerHTML = `<div class="backup-empty">클라우드 백업 목록을 불러오지 못했습니다. (${escapeHtml(res.error || "네트워크 확인")})</div>`;
+      return;
+    }
+    if (res.items.length === 0) {
+      container.innerHTML = `<div class="backup-empty">클라우드 백업 공간이 비어 있습니다.<br />위 <strong>[☁️ 클라우드 백업 저장]</strong> 버튼을 눌러 첫 안전 백업을 만들어 두세요!</div>`;
+      return;
+    }
+    container.innerHTML = res.items
+      .map(
+        (item) => `
+          <div class="backup-row">
+            <div class="backup-row-info">
+              <div class="backup-row-label">${escapeHtml(item.label)}</div>
+              <div class="backup-row-meta">
+                <span>👤 ${escapeHtml(item.created_by || "-")}</span>
+                <span>🕒 ${escapeHtml(formatBackupDate(item.created_at))}</span>
+              </div>
+            </div>
+            <div class="backup-row-actions">
+              <button type="button" class="btn-mini btn-mini-primary" data-restore-cloud="${escapeHtml(item.id)}" data-backup-label="${escapeHtml(item.label)}">복원</button>
+              <button type="button" class="btn-mini btn-mini-danger" data-delete-cloud="${escapeHtml(item.id)}">삭제</button>
+            </div>
+          </div>
+        `
+      )
+      .join("");
+  }
+
+  function openBackupModal() {
+    if (B.isFactoryViewer(B.getSessionAuthor())) {
+      showToast("공장 열람 전용 계정은 백업 공간에 접근할 수 없습니다.");
+      return;
+    }
+    $("backupMemoInput").value = "";
+    $("backupModal").hidden = false;
+    renderLocalBackupsList();
+    renderCloudBackupsList();
+  }
+
+  // ──────────────────────────────
+  // ☁️ 실시간 클라우드 동기화 연결 모달 (관리자 전용)
+  // ──────────────────────────────
+  function setCloudModalMsg(text, isOk = true) {
+    const el = $("cloudConfigMessage");
+    if (!el) return;
+    if (!text) {
+      el.hidden = true;
+      return;
+    }
+    el.textContent = text;
+    el.className = `cloud-msg-box ${isOk ? "ok" : "err"}`;
+    el.hidden = false;
+  }
+
+  function refreshCloudInviteBox() {
+    if (!C) return;
+    const box = $("cloudInviteBox");
+    const input = $("cloudInviteUrlInput");
+    const guide = $("cloudGuideDetails");
+    const configured = C.isConfigured();
+    if (box) box.hidden = !configured;
+    if (configured && input) {
+      input.value = C.buildInviteUrl();
+    }
+    if (guide) {
+      guide.open = !configured;
+    }
+  }
+
+  function openCloudModal() {
+    if (B.isFactoryViewer(B.getSessionAuthor())) {
+      showToast("공장 열람 전용 계정은 클라우드 설정을 변경할 수 없습니다.");
+      return;
+    }
+    if (!C) return;
+    const cfg = C.getConfig();
+    $("cloudUrlInput").value = cfg.url || "";
+    $("cloudKeyInput").value = cfg.anonKey || "";
+    $("cloudRoomInput").value = cfg.roomId || "lumie-main-workspace";
+    $("cloudAutoSyncCheck").checked = cfg.autoSync !== false;
+    $("cloudSetupSqlBlock").textContent = C.getSetupSql();
+    setCloudModalMsg("");
+    refreshCloudStatusUI();
+    refreshCloudInviteBox();
+    $("cloudModal").hidden = false;
+  }
+
+  async function handleCloudConfigSubmit(e) {
+    e.preventDefault();
+    if (!C || B.isFactoryViewer(B.getSessionAuthor())) return;
+
+    const nextCfg = {
+      url: $("cloudUrlInput").value.trim(),
+      anonKey: $("cloudKeyInput").value.trim(),
+      roomId: $("cloudRoomInput").value.trim() || "lumie-main-workspace",
+      autoSync: $("cloudAutoSyncCheck").checked,
+    };
+
+    const btn = $("btnCloudTestSave");
+    btn.disabled = true;
+    btn.textContent = "연결 확인 중...";
+    setCloudModalMsg("");
+
+    const test = await C.testConnection(nextCfg);
+    btn.disabled = false;
+    btn.textContent = "✅ 연결 테스트 및 저장";
+
+    if (!test.ok) {
+      setCloudModalMsg(test.error, false);
+      return;
+    }
+
+    C.saveConfig(nextCfg);
+    C.startPolling();
+    refreshCloudInviteBox();
+
+    if (test.hasRemoteData) {
+      const pullFirst = window.confirm(
+        "클라우드에 이미 저장된 팀 데이터가 있습니다!\n\n" +
+          "[확인] 클라우드의 최신 데이터를 이 컴퓨터로 불러오기 (추천)\n" +
+          "[취소] 현재 이 컴퓨터의 데이터를 클라우드에 덮어쓰기"
+      );
+      if (pullFirst) {
+        const pr = await C.pullNow({ silent: false, onlyIfNewer: false });
+        setCloudModalMsg(
+          pr.ok
+            ? "✅ 클라우드 연결 완료! 팀의 최신 데이터를 이 컴퓨터에 반영했습니다."
+            : `연결은 되었으나 불러오기 실패: ${pr.error}`,
+          pr.ok
+        );
+      } else {
+        const sr = await C.pushNow({ silent: false, createLocalCheckpoint: true });
+        setCloudModalMsg(
+          sr.ok
+            ? "✅ 클라우드 연결 완료! 현재 데이터를 클라우드에 업로드했습니다."
+            : `연결은 되었으나 업로드 실패: ${sr.error}`,
+          sr.ok
+        );
+      }
+    } else {
+      const sr = await C.pushNow({ silent: false, createLocalCheckpoint: true });
+      setCloudModalMsg(
+        sr.ok
+          ? "✅ 클라우드 연결 및 첫 데이터 업로드 완료! 위 [원클릭 연결 링크]를 팀원·공장에 보내면 즉시 동기화됩니다."
+          : `연결은 되었으나 업로드 실패: ${sr.error}`,
+        sr.ok
+      );
+    }
+
+    refreshCloudStatusUI();
+    refreshHomeSummary();
+  }
+
+  // ──────────────────────────────
   // 이벤트 바인딩
   // ──────────────────────────────
   function bindEvents() {
@@ -463,6 +789,192 @@
     $("wsActivityBtn").addEventListener("click", openActivityModal);
     $("activityFilterAuthor").addEventListener("change", renderActivityList);
     $("activityFilterModule").addEventListener("change", renderActivityList);
+
+    // 저장 · 최신 불러오기 · 백업 공간 · 클라우드 연결 버튼 (메인 홈 + 워크스페이스 상단 바)
+    $("homeSaveSyncBtn")?.addEventListener("click", handleManualSaveSync);
+    $("wsSaveSyncBtn")?.addEventListener("click", handleManualSaveSync);
+    $("homePullSyncBtn")?.addEventListener("click", handleManualPullSync);
+    $("wsPullSyncBtn")?.addEventListener("click", handleManualPullSync);
+    $("homeBackupBtn")?.addEventListener("click", openBackupModal);
+    $("wsBackupBtn")?.addEventListener("click", openBackupModal);
+    $("homeCloudStatusBtn")?.addEventListener("click", openCloudModal);
+    $("wsCloudStatusBtn")?.addEventListener("click", openCloudModal);
+
+    // 백업 공간 모달 내부 이벤트
+    $("btnCreateCloudBackup")?.addEventListener("click", async () => {
+      if (!C) return;
+      if (!C.isConfigured()) {
+        $("backupModal").hidden = true;
+        openCloudModal();
+        showToast("클라우드 백업 공간을 쓰려면 먼저 클라우드를 1회 연결해 주세요.");
+        return;
+      }
+      const memo = $("backupMemoInput").value.trim();
+      const res = await C.createCloudBackup(memo);
+      if (res.ok) {
+        $("backupMemoInput").value = "";
+        showToast(`☁️ 클라우드 백업 저장 완료: ${res.label}`);
+        renderCloudBackupsList();
+      } else {
+        showToast(`⚠️ 클라우드 백업 실패: ${res.error || "오류"}`);
+      }
+    });
+
+    $("btnCreateLocalBackup")?.addEventListener("click", () => {
+      if (!C) return;
+      const memo = $("backupMemoInput").value.trim();
+      const item = C.createLocalBackup(memo);
+      if (item) {
+        $("backupMemoInput").value = "";
+        showToast(`💽 브라우저 안전 백업 저장 완료: ${item.label}`);
+        renderLocalBackupsList();
+      }
+    });
+
+    $("btnDownloadJsonBackup")?.addEventListener("click", () => {
+      if (!C) return;
+      const filename = C.downloadJsonBackup();
+      if (filename) showToast(`📥 전체 백업 파일 다운로드 완료: ${filename}`);
+    });
+
+    $("btnTriggerJsonRestore")?.addEventListener("click", () => {
+      $("jsonRestoreFileInput")?.click();
+    });
+
+    $("jsonRestoreFileInput")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file || !C) return;
+      if (
+        !window.confirm(
+          `'${file.name}' 백업 파일로 1~6번 대시보드 전체 데이터를 복원할까요?\n(복원 직전 현재 상태는 자동으로 브라우저 안전 백업에 저장됩니다)`
+        )
+      ) {
+        return;
+      }
+      const res = await C.restoreFromJsonFile(file);
+      if (res.ok) {
+        showToast(`✅ '${file.name}'에서 전체 데이터를 복원했습니다!`);
+        refreshHomeSummary();
+        renderLocalBackupsList();
+      } else {
+        showToast(`⚠️ 파일 복원 실패: ${res.error}`);
+      }
+    });
+
+    $("btnRefreshCloudBackups")?.addEventListener("click", renderCloudBackupsList);
+
+    $("cloudBackupList")?.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-open-cloud-from-backup]")) {
+        $("backupModal").hidden = true;
+        openCloudModal();
+        return;
+      }
+      const restoreBtn = e.target.closest("[data-restore-cloud]");
+      if (restoreBtn && C) {
+        const id = restoreBtn.dataset.restoreCloud;
+        const label = restoreBtn.dataset.backupLabel || "선택한 백업";
+        if (
+          !window.confirm(
+            `클라우드 백업 '${label}' 시점으로 1~6번 대시보드 전체를 복원할까요?\n(복원 직전 현재 상태는 브라우저 안전 백업에 자동 저장되며, 복원된 데이터는 다른 컴퓨터에도 즉시 반영됩니다)`
+          )
+        ) {
+          return;
+        }
+        const res = await C.restoreCloudBackup(id);
+        if (res.ok) {
+          showToast(`✅ 클라우드 백업 '${res.label}' 시점으로 복원 완료!`);
+          refreshHomeSummary();
+          renderLocalBackupsList();
+        } else {
+          showToast(`⚠️ 클라우드 백업 복원 실패: ${res.error}`);
+        }
+        return;
+      }
+      const delBtn = e.target.closest("[data-delete-cloud]");
+      if (delBtn && C) {
+        if (!window.confirm("이 클라우드 백업 스냅샷을 삭제할까요?")) return;
+        const res = await C.deleteCloudBackup(delBtn.dataset.deleteCloud);
+        if (res.ok) {
+          showToast("클라우드 백업을 삭제했습니다.");
+          renderCloudBackupsList();
+        } else {
+          showToast("클라우드 백업 삭제에 실패했습니다.");
+        }
+      }
+    });
+
+    $("localBackupList")?.addEventListener("click", async (e) => {
+      const restoreBtn = e.target.closest("[data-restore-local]");
+      if (restoreBtn && C) {
+        if (
+          !window.confirm(
+            "선택한 브라우저 안전 백업 시점으로 1~6번 대시보드 전체를 복원할까요?\n(클라우드가 연결되어 있으면 다른 컴퓨터에도 함께 반영됩니다)"
+          )
+        ) {
+          return;
+        }
+        const res = await C.restoreLocalBackup(restoreBtn.dataset.restoreLocal);
+        if (res.ok) {
+          showToast(`✅ 안전 백업 '${res.label}' 시점으로 복원 완료!`);
+          refreshHomeSummary();
+        } else {
+          showToast(`⚠️ 복원 실패: ${res.error}`);
+        }
+        return;
+      }
+      const delBtn = e.target.closest("[data-delete-local]");
+      if (delBtn && C) {
+        if (!window.confirm("이 브라우저 안전 백업을 삭제할까요?")) return;
+        C.deleteLocalBackup(delBtn.dataset.deleteLocal);
+        renderLocalBackupsList();
+        showToast("로컬 백업을 삭제했습니다.");
+      }
+    });
+
+    // 클라우드 연결 모달 내부 이벤트
+    $("cloudConfigForm")?.addEventListener("submit", handleCloudConfigSubmit);
+    $("btnCloudPushNow")?.addEventListener("click", async () => {
+      await handleManualSaveSync();
+      refreshCloudStatusUI();
+    });
+    $("btnCloudPullNow")?.addEventListener("click", async () => {
+      await handleManualPullSync();
+      refreshCloudStatusUI();
+    });
+    $("btnCloudDisconnect")?.addEventListener("click", () => {
+      if (!C) return;
+      if (!window.confirm("이 기기의 클라우드 연결을 해제할까요? (클라우드에 보관된 데이터와 백업은 삭제되지 않습니다)")) return;
+      C.disconnect();
+      refreshCloudInviteBox();
+      refreshCloudStatusUI();
+      setCloudModalMsg("클라우드 연결이 해제되었습니다. (로컬 저장 모드)", true);
+      showToast("클라우드 연결이 해제되었습니다.");
+    });
+
+    $("btnCopyInviteUrl")?.addEventListener("click", async () => {
+      const val = $("cloudInviteUrlInput")?.value;
+      if (!val) return;
+      try {
+        await navigator.clipboard.writeText(val);
+        showToast("🔗 원클릭 연결 링크 복사 완료! 카카오톡·위챗으로 팀원·공장에 보내주세요.");
+      } catch {
+        $("cloudInviteUrlInput").select();
+        document.execCommand("copy");
+        showToast("🔗 원클릭 연결 링크가 복사되었습니다.");
+      }
+    });
+
+    $("btnCopySetupSql")?.addEventListener("click", async () => {
+      if (!C) return;
+      const sql = C.getSetupSql();
+      try {
+        await navigator.clipboard.writeText(sql);
+        showToast("📋 초기 SQL이 복사되었습니다! Supabase SQL Editor에 붙여넣고 Run을 눌러주세요.");
+      } catch {
+        showToast("복사에 실패했습니다. SQL 박스를 직접 드래그해 복사해 주세요.");
+      }
+    });
 
     $("pinLoginCloseBtn").addEventListener("click", closePinLoginModal);
     $("pinLoginCancelBtn").addEventListener("click", closePinLoginModal);
@@ -533,6 +1045,8 @@
         closePinLoginModal();
         $("pinChangeModal").hidden = true;
         $("activityModal").hidden = true;
+        if ($("backupModal")) $("backupModal").hidden = true;
+        if ($("cloudModal")) $("cloudModal").hidden = true;
       }
     });
 
@@ -543,12 +1057,22 @@
         requestOpenModule(msg.moduleId);
       } else if (msg.type === "lumie:request-author-switch") {
         openPinLoginModal({ targetAuthor: B.getActiveAuthor() });
+      } else if (msg.type === "lumie:cloud-status") {
+        refreshCloudStatusUI(msg.status);
+      } else if (msg.type === "lumie:cloud-pulled") {
+        refreshAuthUI();
+        refreshHomeSummary();
+        if (!$("activityModal").hidden) renderActivityList();
+        if (msg.reason === "cloud-pulled") {
+          showToast(`🔄 '${msg.author || "다른 기기"}'님이 저장한 최신 변경사항이 실시간 반영되었습니다!`);
+        }
       } else if (
         msg.type === "lumie:store-ledger-updated" ||
         msg.type === "lumie:partnership-updated" ||
         msg.type === "lumie:factory-updated" ||
         msg.type === "lumie:activity-updated" ||
-        msg.type === "lumie:author-changed"
+        msg.type === "lumie:author-changed" ||
+        msg.type === "lumie:order-updated"
       ) {
         refreshAuthUI();
         refreshHomeSummary();
@@ -568,4 +1092,5 @@
   bindEvents();
   refreshAuthUI();
   refreshHomeSummary();
+  refreshCloudStatusUI();
 })();

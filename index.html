@@ -52,6 +52,31 @@
           <span class="flow-arrow">→</span>
           <span class="flow-step"><strong>③ 자금관리</strong> 날짜별 유보금 자동입금</span>
         </div>
+
+        <!-- 메인 화면: 저장 · 실시간 동기화 · 백업 공간 액션 바 (관리자 전용) -->
+        <div class="home-cloud-bar admin-only-el" id="homeCloudBar" aria-label="전체 저장 및 백업 공간">
+          <button type="button" id="homeCloudStatusBtn" class="cloud-status-pill" data-state="local" title="클릭하여 실시간 클라우드 동기화 설정 및 팀원 연결 링크 복사">
+            <span class="cloud-dot" id="homeCloudDot"></span>
+            <span id="homeCloudStatusText">로컬 저장 중 · 클라우드 연결</span>
+          </button>
+          <div class="home-cloud-actions">
+            <button type="button" id="homeSaveSyncBtn" class="cloud-action-btn btn-save-sync" title="1~6번 전체 데이터를 저장하고 다른 컴퓨터에 즉시 반영합니다">
+              💾 전체 저장 &amp; 동기화
+            </button>
+            <button type="button" id="homePullSyncBtn" class="cloud-action-btn btn-pull-sync" title="다른 지역·컴퓨터에서 저장한 최신 변경사항을 즉시 불러옵니다">
+              🔄 최신 불러오기
+            </button>
+            <button type="button" id="homeBackupBtn" class="cloud-action-btn btn-backup-vault" title="클라우드 백업 · 브라우저 안전백업 · JSON 파일 백업 및 복원 공간">
+              🛡️ 백업 공간
+            </button>
+          </div>
+        </div>
+
+        <!-- 공장 열람전용: 읽기 전용 실시간 수신 상태 표시 -->
+        <div class="factory-live-bar" id="factoryLiveBar" hidden>
+          <span class="cloud-dot" id="factoryCloudDot"></span>
+          <span id="factoryCloudText">실시간 작업지시 수신 대기 중</span>
+        </div>
       </section>
 
       <!-- 6가지 대형 메뉴 버튼 (상단 1~3 / 하단 4~6 대칭 그리드) -->
@@ -228,6 +253,19 @@
       </div>
 
       <div class="ws-nav-right">
+        <button type="button" id="wsCloudStatusBtn" class="ws-icon-btn ws-cloud-btn admin-only-el" data-state="local" title="클라우드 실시간 동기화 설정">
+          <span class="cloud-dot cloud-dot-sm" id="wsCloudDot"></span>
+          <span class="hide-sm" id="wsCloudLabel">클라우드</span>
+        </button>
+        <button type="button" id="wsSaveSyncBtn" class="ws-icon-btn ws-save-btn admin-only-el" title="현재 작업 전체 저장 및 다른 컴퓨터 즉시 동기화">
+          💾 <span class="hide-sm">저장</span>
+        </button>
+        <button type="button" id="wsPullSyncBtn" class="ws-icon-btn admin-only-el" title="다른 기기 최신 변경사항 즉시 불러오기">
+          🔄
+        </button>
+        <button type="button" id="wsBackupBtn" class="ws-icon-btn admin-only-el" title="안전 백업 공간 및 복원">
+          🛡️ <span class="hide-sm">백업</span>
+        </button>
         <button type="button" id="wsAuthorBtn" class="ws-author-badge" title="클릭하여 작업자 전환 (비밀번호 입력)">
           <span class="ws-author-avatar" id="wsAuthorAvatar">신</span>
           <span class="ws-author-text">작업자: <strong id="wsAuthorName">신인수</strong></span>
@@ -416,10 +454,157 @@
     </div>
   </div>
 
+  <!-- =========================================================
+       6. 🛡️ 3중 안전 백업 공간 모달 (클라우드 백업 + 브라우저 안전백업 + 파일 저장/복원)
+       ========================================================= -->
+  <div id="backupModal" class="lumie-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle" hidden>
+    <div class="lumie-modal lumie-modal-wide lumie-modal-scroll">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">3-LAYER BACKUP VAULT</span>
+          <h3 id="backupModalTitle">🛡️ LUMIE 안전 백업 공간 &amp; 복원</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="backupModal" aria-label="닫기">✕</button>
+      </div>
+
+      <p class="modal-desc">
+        버그나 실수가 생겨도 1~6번 대시보드 전체(발주·입출금·자금·공장·체크리스트·비밀번호)를 원하는 시점으로 안전하게 되돌릴 수 있습니다.
+        복원 직전에는 현재 상태도 자동으로 안전 백업됩니다.
+      </p>
+
+      <!-- 새 백업 생성 & 파일 다운로드/복원 -->
+      <div class="backup-create-box">
+        <input
+          type="text"
+          id="backupMemoInput"
+          class="backup-memo-input"
+          placeholder="백업 메모 입력 (선택 · 예: 홍콩 매장 발주 입력 전)"
+          maxlength="80"
+        />
+        <div class="backup-create-actions">
+          <button type="button" id="btnCreateCloudBackup" class="btn-primary btn-sm">☁️ 클라우드 백업 저장</button>
+          <button type="button" id="btnCreateLocalBackup" class="btn-secondary btn-sm">💽 브라우저 안전백업 저장</button>
+          <button type="button" id="btnDownloadJsonBackup" class="btn-secondary btn-sm">📥 백업 파일(.json) 다운로드</button>
+          <button type="button" id="btnTriggerJsonRestore" class="btn-secondary btn-sm">📤 파일에서 복원</button>
+          <input type="file" id="jsonRestoreFileInput" accept=".json,application/json" hidden />
+        </div>
+      </div>
+
+      <!-- ① 클라우드 백업 공간 목록 -->
+      <div class="backup-section">
+        <div class="backup-section-head">
+          <h4>☁️ 클라우드 백업 공간 <span class="backup-sub-tag">영구 서버 보관 · 매일 자동 일일 백업</span></h4>
+          <button type="button" id="btnRefreshCloudBackups" class="btn-mini">🔄 새로고침</button>
+        </div>
+        <div id="cloudBackupList" class="backup-list">
+          <div class="backup-empty">불러오는 중...</div>
+        </div>
+      </div>
+
+      <!-- ② 브라우저 내장 안전 백업 목록 -->
+      <div class="backup-section">
+        <div class="backup-section-head">
+          <h4>💽 브라우저 안전 백업 공간 <span class="backup-sub-tag">오프라인에서도 최대 15개 보관</span></h4>
+        </div>
+        <div id="localBackupList" class="backup-list">
+          <div class="backup-empty">저장된 로컬 백업이 없습니다.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       7. ☁️ 실시간 클라우드 동기화 연결 모달 (한국·홍콩·대만·중국 공장 모두 지원)
+       ========================================================= -->
+  <div id="cloudModal" class="lumie-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="cloudModalTitle" hidden>
+    <div class="lumie-modal lumie-modal-wide lumie-modal-scroll">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">REAL-TIME MULTI-REGION CLOUD SYNC</span>
+          <h3 id="cloudModalTitle">☁️ 실시간 다지역 클라우드 동기화 설정</h3>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="cloudModal" aria-label="닫기">✕</button>
+      </div>
+
+      <p class="modal-desc">
+        무료 Supabase 클라우드를 1회만 연결하면 <strong>한국 · 홍콩 · 대만 · 중국 공장</strong> 어느 컴퓨터에서 작업·저장해도
+        <strong>5초 이내에 모든 컴퓨터에 자동 반영</strong>됩니다. (중국 본토에서도 VPN 없이 작동!)
+      </p>
+
+      <div id="cloudModalStatusBanner" class="cloud-status-banner" data-state="local">
+        <span class="cloud-dot" id="cloudModalDot"></span>
+        <span id="cloudModalStatusText">현재 로컬 저장 모드 (클라우드 미연결)</span>
+      </div>
+
+      <!-- 원클릭 팀원·공장 자동 연결 링크 (연결 완료 시 표시) -->
+      <div id="cloudInviteBox" class="cloud-invite-box" hidden>
+        <div class="cloud-invite-title">🔗 다른 컴퓨터 · 팀원 · 중국 공장 원클릭 연결 링크</div>
+        <p class="cloud-invite-desc">
+          이 링크를 카카오톡·위챗으로 보내 상대방이 <strong>한 번만 클릭</strong>하면, 복잡한 설정 없이 즉시 같은 실시간 클라우드 공간에 연결됩니다!
+        </p>
+        <div class="cloud-invite-row">
+          <input type="text" id="cloudInviteUrlInput" readonly />
+          <button type="button" id="btnCopyInviteUrl" class="btn-primary btn-sm">📋 링크 복사</button>
+        </div>
+      </div>
+
+      <!-- 연결 설정 폼 -->
+      <form id="cloudConfigForm" class="modal-form">
+        <div class="field">
+          <label for="cloudUrlInput">Supabase Project URL</label>
+          <input type="url" id="cloudUrlInput" placeholder="https://xxxxxxxxxxxx.supabase.co" autocomplete="off" required />
+        </div>
+        <div class="field">
+          <label for="cloudKeyInput">Supabase Anon Public Key</label>
+          <input type="text" id="cloudKeyInput" placeholder="eyJhbGciOiJIUzI1NiIs..." autocomplete="off" required />
+        </div>
+        <div class="field-grid-2">
+          <div class="field">
+            <label for="cloudRoomInput">공유 워크스페이스 ID (팀 공통)</label>
+            <input type="text" id="cloudRoomInput" value="lumie-main-workspace" placeholder="lumie-main-workspace" required />
+          </div>
+          <div class="field cloud-checkbox-field">
+            <label class="cloud-checkbox-label">
+              <input type="checkbox" id="cloudAutoSyncCheck" checked />
+              <span>5초 자동 실시간 동기화 &amp; 작업 시 자동 저장</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="cloudConfigMessage" class="cloud-msg-box" hidden></div>
+
+        <div class="modal-actions modal-actions-wrap">
+          <button type="submit" class="btn-primary" id="btnCloudTestSave">✅ 연결 테스트 및 저장</button>
+          <button type="button" class="btn-secondary" id="btnCloudPushNow">⬆️ 지금 클라우드로 올리기</button>
+          <button type="button" class="btn-secondary" id="btnCloudPullNow">⬇️ 클라우드에서 가져오기</button>
+          <button type="button" class="btn-secondary btn-danger-outline" id="btnCloudDisconnect">연결 해제</button>
+        </div>
+      </form>
+
+      <!-- 최초 1회 무료 설정 가이드 -->
+      <details id="cloudGuideDetails" class="cloud-guide-details" open>
+        <summary>📖 최초 1회 무료 Supabase 설정 방법 (2분 완성 · 복사해서 붙여넣기)</summary>
+        <div class="cloud-guide-body">
+          <ol class="cloud-guide-steps">
+            <li><a href="https://supabase.com" target="_blank" rel="noopener">supabase.com</a> 무료 가입 → <strong>New Project</strong> 클릭 (Region은 <strong>Seoul</strong> 또는 <strong>Singapore</strong> 추천).</li>
+            <li>왼쪽 메뉴 <strong>SQL Editor</strong> → <strong>+ New query</strong> → 아래 SQL을 복사해 붙여넣고 <strong>Run</strong> 1회 클릭.</li>
+            <li>왼쪽 메뉴 <strong>Project Settings → API</strong>에서 <strong>Project URL</strong>과 <strong>anon public</strong> 키를 복사해 위에 붙여넣고 <strong>연결 테스트 및 저장</strong> 클릭!</li>
+          </ol>
+          <div class="sql-box-head">
+            <span>최초 1회 실행 SQL (실시간 동기화 + 클라우드 백업 공간 테이블)</span>
+            <button type="button" id="btnCopySetupSql" class="btn-mini">📋 SQL 복사</button>
+          </div>
+          <pre id="cloudSetupSqlBlock" class="sql-code-block"></pre>
+        </div>
+      </details>
+    </div>
+  </div>
+
   <!-- 토스트 알림 -->
   <div id="portalToast" class="portal-toast" hidden></div>
 
   <script src="assets/lumie-bridge.js"></script>
+  <script src="assets/lumie-cloud.js"></script>
   <script src="assets/lumie-portal.js"></script>
 </body>
 </html>

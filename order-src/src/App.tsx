@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { CostItem } from './types';
 import { Store, Garment, StoreOrder, GarmentCostData } from './types/store';
 import { PRESETS, Preset } from './presets';
@@ -23,6 +23,7 @@ import {
   syncOrdersToLedger,
   removeOrderFromLedger,
   logOrderActivity,
+  notifyOrderDataChanged,
 } from './utils/lumieSync';
 import { Calculator } from 'lucide-react';
 
@@ -133,27 +134,9 @@ const INITIAL_ORDERS: StoreOrder[] = [
 export const App: React.FC = () => {
   const confirm = useConfirm();
 
-  // 통합 로그인 작업자 실시간 동기화
+  // 통합 로그인 작업자 실시간 동기화 + 클라우드/백업 복원 시 실시간 재로드
   const [currentAuthor, setCurrentAuthor] = useState<string>(() => getCurrentOperator());
-
-  useEffect(() => {
-    const refreshAuthor = () => setCurrentAuthor(getCurrentOperator());
-    const onMsg = (e: MessageEvent) => {
-      if (e.data && e.data._lumie) {
-        if (e.data.type === 'lumie:author-changed' || e.data.type === 'lumie:module-activated') {
-          setCurrentAuthor(e.data.author || getCurrentOperator());
-        }
-      }
-    };
-    window.addEventListener('message', onMsg);
-    window.addEventListener('lumie:event', refreshAuthor);
-    window.addEventListener('storage', refreshAuthor);
-    return () => {
-      window.removeEventListener('message', onMsg);
-      window.removeEventListener('lumie:event', refreshAuthor);
-      window.removeEventListener('storage', refreshAuthor);
-    };
-  }, []);
+  const suppressCloudPushRef = useRef<boolean>(true);
 
   // 1. 다크 모드 상태
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -227,12 +210,78 @@ export const App: React.FC = () => {
     return INITIAL_GARMENT_COSTS;
   });
 
-  // LocalStorage 저장 이펙트들
-  useEffect(() => localStorage.setItem(STORES_KEY, JSON.stringify(stores)), [stores]);
-  useEffect(() => localStorage.setItem(RECENT_STORES_KEY, JSON.stringify(recentStoreIds)), [recentStoreIds]);
-  useEffect(() => localStorage.setItem(GARMENTS_KEY, JSON.stringify(garments)), [garments]);
-  useEffect(() => localStorage.setItem(ORDERS_KEY, JSON.stringify(orders)), [orders]);
-  useEffect(() => localStorage.setItem(GARMENT_COSTS_KEY, JSON.stringify(garmentCostsMap)), [garmentCostsMap]);
+  // 다른 기기에서 클라우드 동기화 또는 백업 복원 수신 시 React 상태 즉시 갱신
+  const reloadFromLocalStorage = useCallback(() => {
+    suppressCloudPushRef.current = true;
+    try {
+      const sStores = localStorage.getItem(STORES_KEY);
+      if (sStores) setStores(JSON.parse(sStores));
+      const sRecent = localStorage.getItem(RECENT_STORES_KEY);
+      if (sRecent) setRecentStoreIds(JSON.parse(sRecent));
+      const sGarments = localStorage.getItem(GARMENTS_KEY);
+      if (sGarments) setGarments(JSON.parse(sGarments));
+      const sOrders = localStorage.getItem(ORDERS_KEY);
+      if (sOrders) setOrders(JSON.parse(sOrders));
+      const sCosts = localStorage.getItem(GARMENT_COSTS_KEY);
+      if (sCosts) setGarmentCostsMap(JSON.parse(sCosts));
+    } catch {
+      /* ignore parse error */
+    }
+    setTimeout(() => {
+      suppressCloudPushRef.current = false;
+    }, 150);
+  }, []);
+
+  useEffect(() => {
+    const refreshAuthor = () => setCurrentAuthor(getCurrentOperator());
+    const onMsg = (e: MessageEvent) => {
+      if (e.data && e.data._lumie) {
+        if (e.data.type === 'lumie:author-changed' || e.data.type === 'lumie:module-activated') {
+          setCurrentAuthor(e.data.author || getCurrentOperator());
+        } else if (e.data.type === 'lumie:cloud-pulled') {
+          reloadFromLocalStorage();
+        }
+      }
+    };
+    window.addEventListener('message', onMsg);
+    window.addEventListener('lumie:event', refreshAuthor);
+    window.addEventListener('storage', refreshAuthor);
+    return () => {
+      window.removeEventListener('message', onMsg);
+      window.removeEventListener('lumie:event', refreshAuthor);
+      window.removeEventListener('storage', refreshAuthor);
+    };
+  }, [reloadFromLocalStorage]);
+
+  // 초기 마운트 완료 후부터 변경 시 클라우드 자동 동기화 신호 발송
+  useEffect(() => {
+    const t = setTimeout(() => {
+      suppressCloudPushRef.current = false;
+    }, 200);
+    return () => clearTimeout(t);
+  }, []);
+
+  // LocalStorage 저장 이펙트들 + 실시간 클라우드 푸시 트리거
+  useEffect(() => {
+    localStorage.setItem(STORES_KEY, JSON.stringify(stores));
+    if (!suppressCloudPushRef.current) notifyOrderDataChanged('stores-updated');
+  }, [stores]);
+  useEffect(() => {
+    localStorage.setItem(RECENT_STORES_KEY, JSON.stringify(recentStoreIds));
+    if (!suppressCloudPushRef.current) notifyOrderDataChanged('recent-stores-updated');
+  }, [recentStoreIds]);
+  useEffect(() => {
+    localStorage.setItem(GARMENTS_KEY, JSON.stringify(garments));
+    if (!suppressCloudPushRef.current) notifyOrderDataChanged('garments-updated');
+  }, [garments]);
+  useEffect(() => {
+    localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
+    if (!suppressCloudPushRef.current) notifyOrderDataChanged('orders-updated');
+  }, [orders]);
+  useEffect(() => {
+    localStorage.setItem(GARMENT_COSTS_KEY, JSON.stringify(garmentCostsMap));
+    if (!suppressCloudPushRef.current) notifyOrderDataChanged('costs-updated');
+  }, [garmentCostsMap]);
   useEffect(() => {
     if (selectedStoreId) localStorage.setItem(SELECTED_STORE_KEY, selectedStoreId);
   }, [selectedStoreId]);

@@ -31,6 +31,7 @@ interface LumieBridgeApi {
     amount?: number | null,
     explicitAuthor?: string | null
   ) => void;
+  broadcast?: (payload: Record<string, unknown>) => void;
 }
 
 function getBridge(): LumieBridgeApi | null {
@@ -102,4 +103,10 @@ export function logOrderActivity(action: string, detail: string, amount: number 
   const b = getBridge();
   if (!b) return;
   b.logActivity('order', action, detail, amount, author || getCurrentOperator());
+}
+
+export function notifyOrderDataChanged(reason = 'order-state-changed') {
+  const b = getBridge();
+  if (!b || typeof b.broadcast !== 'function') return;
+  b.broadcast({ type: 'lumie:order-updated', reason });
 }

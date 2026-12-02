@@ -114,17 +114,27 @@
   }
 
   // ──────────────────────────────
-  // 설정 관리 & 원클릭 초대 링크
+  // 설정 관리 & 원클릭 초대 링크 (기본 LUMIE 클라우드 자동 내장)
   // ──────────────────────────────
+  const DEFAULT_CLOUD_CONFIG = {
+    url: "https://vtwtehetmxebcdaprtwa.supabase.co",
+    anonKey: "sb_publishable_dABPhPZQ6ebKNLcBAMqb4w_ayKHgChn",
+    roomId: "lumie-main-workspace",
+    autoSync: true,
+  };
+
   function getConfig() {
     const raw = safeReadJson(CLOUD_CONFIG_KEY, null);
     if (!raw || typeof raw !== "object") {
+      return { ...DEFAULT_CLOUD_CONFIG };
+    }
+    if (raw.disconnected === true) {
       return { url: "", anonKey: "", roomId: "lumie-main-workspace", autoSync: true };
     }
     return {
-      url: String(raw.url || "").trim().replace(/\/+$/, ""),
-      anonKey: String(raw.anonKey || "").trim(),
-      roomId: String(raw.roomId || "lumie-main-workspace").trim() || "lumie-main-workspace",
+      url: String(raw.url || DEFAULT_CLOUD_CONFIG.url).trim().replace(/\/+$/, ""),
+      anonKey: String(raw.anonKey || DEFAULT_CLOUD_CONFIG.anonKey).trim(),
+      roomId: String(raw.roomId || DEFAULT_CLOUD_CONFIG.roomId).trim() || DEFAULT_CLOUD_CONFIG.roomId,
       autoSync: raw.autoSync !== false,
     };
   }
@@ -141,6 +151,7 @@
       anonKey: String(next?.anonKey || "").trim(),
       roomId: String(next?.roomId || "lumie-main-workspace").trim() || "lumie-main-workspace",
       autoSync: next?.autoSync !== false,
+      disconnected: false,
     };
     safeWriteJson(CLOUD_CONFIG_KEY, cleaned);
     emitStatus({
@@ -153,9 +164,7 @@
   function disconnect() {
     if (isFactoryViewer()) return;
     stopPolling();
-    try {
-      localStorage.removeItem(CLOUD_CONFIG_KEY);
-    } catch {}
+    safeWriteJson(CLOUD_CONFIG_KEY, { disconnected: true });
     emitStatus({
       state: "local",
       message: "클라우드 연결 해제됨 (로컬 저장)",
@@ -307,12 +316,15 @@
   // Supabase REST API 헬퍼
   // ──────────────────────────────
   function getHeaders(cfg, extra = {}) {
-    return {
+    const headers = {
       apikey: cfg.anonKey,
-      Authorization: `Bearer ${cfg.anonKey}`,
       "Content-Type": "application/json",
       ...extra,
     };
+    if (!String(cfg.anonKey || "").startsWith("sb_publishable_")) {
+      headers.Authorization = `Bearer ${cfg.anonKey}`;
+    }
+    return headers;
   }
 
   async function testConnection(testCfg) {
@@ -806,7 +818,11 @@ CREATE POLICY "Allow lumie sync all"
 DROP POLICY IF EXISTS "Allow lumie backups all" ON public.lumie_backups;
 CREATE POLICY "Allow lumie backups all"
   ON public.lumie_backups
-  FOR ALL USING (true) WITH CHECK (true);`;
+  FOR ALL USING (true) WITH CHECK (true);
+
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.lumie_sync_state TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.lumie_backups TO anon, authenticated;`;
   }
 
   // 최상위 포털에서 자동 동기화 수명주기 관리

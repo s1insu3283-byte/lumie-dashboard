@@ -1,0 +1,92 @@
+#!/bin/bash
+# LUMIE 통합 대시보드 → 애플 iCloud Drive 자동 백업 스크립트
+# - Supabase 실시간 클라우드의 최신 스냅샷을 가져와 내 iCloud Drive/LUMIE_아이클라우드_백업 폴더에 자동 저장
+# - 한국·홍콩·대만 어디서 작업해도 맥이 켜져 있으면 30분마다 자동 백업 + 수동 즉시 실행(--force) 지원
+
+set -euo pipefail
+
+FORCE="${1:-}"
+ICLOUD_DIR="$HOME/Library/Mobile Documents/com~apple~CloudDocs/LUMIE_아이클라우드_백업"
+SUPABASE_URL="https://vtwtehetmxebcdaprtwa.supabase.co"
+SUPABASE_KEY="sb_publishable_dABPhPZQ6ebKNLcBAMqb4w_ayKHgChn"
+ROOM_ID="lumie-main-workspace"
+STATE_FILE="$ICLOUD_DIR/.last_revision"
+
+mkdir -p "$ICLOUD_DIR"
+
+TMP_JSON="$(mktemp)"
+trap 'rm -f "$TMP_JSON"' EXIT
+
+HTTP_CODE=$(curl -sS -o "$TMP_JSON" -w "%{http_code}" \
+  "${SUPABASE_URL}/rest/v1/lumie_sync_state?select=room_id,payload,revision,updated_by,updated_at&room_id=eq.${ROOM_ID}" \
+  -H "apikey: ${SUPABASE_KEY}")
+
+if [ "$HTTP_CODE" != "200" ]; then
+  echo "[LUMIE iCloud Backup] 클라우드 조회 실패 (HTTP $HTTP_CODE)" >&2
+  exit 1
+fi
+
+RESULT=$(/usr/bin/python3 - "$TMP_JSON" "$ICLOUD_DIR" "$STATE_FILE" "$FORCE" <<'PY'
+import json, os, sys
+from datetime import datetime
+
+tmp_json, icloud_dir, state_file, force_flag = sys.argv[1:5]
+
+with open(tmp_json, "r", encoding="utf-8") as f:
+    rows = json.load(f)
+
+if not isinstance(rows, list) or len(rows) == 0 or not rows[0].get("payload"):
+    print("EMPTY")
+    sys.exit(0)
+
+row = rows[0]
+rev = str(row.get("revision", 0))
+updated_by = row.get("updated_by") or "팀원"
+payload = row["payload"]
+
+last_rev = ""
+if os.path.exists(state_file):
+    try:
+        with open(state_file, "r", encoding="utf-8") as sf:
+            last_rev = sf.read().strip()
+    except Exception:
+        last_rev = ""
+
+if force_flag != "--force" and last_rev == rev and os.path.exists(os.path.join(icloud_dir, "LUMIE_최신백업.json")):
+    print(f"UNCHANGED:{rev}")
+    sys.exit(0)
+
+now = datetime.now()
+stamp = now.strftime("%Y%m%d_%H%M%S")
+filename = f"LUMIE_아이클라우드백업_{stamp}.json"
+out_path = os.path.join(icloud_dir, filename)
+latest_path = os.path.join(icloud_dir, "LUMIE_최신백업.json")
+
+payload["icloudSyncedAt"] = now.isoformat()
+payload["icloudSyncedRev"] = int(rev) if rev.isdigit() else rev
+payload["icloudUpdatedBy"] = updated_by
+
+text = json.dumps(payload, ensure_ascii=False, indent=2)
+with open(out_path, "w", encoding="utf-8") as out:
+    out.write(text)
+with open(latest_path, "w", encoding="utf-8") as latest:
+    latest.write(text)
+with open(state_file, "w", encoding="utf-8") as sf:
+    sf.write(rev)
+
+# 오래된 백업은 최신 60개만 유지
+files = sorted(
+    [fn for fn in os.listdir(icloud_dir) if fn.startswith("LUMIE_아이클라우드백업_") and fn.endswith(".json")],
+    reverse=True
+)
+for old in files[60:]:
+    try:
+        os.remove(os.path.join(icloud_dir, old))
+    except Exception:
+        pass
+
+print(f"SAVED:{filename}:{updated_by}:{rev}")
+PY
+)
+
+echo "$RESULT"

@@ -455,13 +455,13 @@
   </div>
 
   <!-- =========================================================
-       6. 🛡️ 3중 안전 백업 공간 모달 (클라우드 백업 + 브라우저 안전백업 + 파일 저장/복원)
+       6. 🛡️ 4중 안전 백업 공간 모달 (아이클라우드 + 클라우드 서버 + 브라우저 안전백업 + 파일 저장/복원)
        ========================================================= -->
   <div id="backupModal" class="lumie-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle" hidden>
     <div class="lumie-modal lumie-modal-wide lumie-modal-scroll">
       <div class="modal-header">
         <div>
-          <span class="modal-eyebrow">3-LAYER BACKUP VAULT</span>
+          <span class="modal-eyebrow">4-LAYER BACKUP VAULT (iCLOUD + CLOUD + LOCAL + FILE)</span>
           <h3 id="backupModalTitle">🛡️ LUMIE 안전 백업 공간 &amp; 복원</h3>
         </div>
         <button type="button" class="modal-close" data-close-modal="backupModal" aria-label="닫기">✕</button>
@@ -482,18 +482,33 @@
           maxlength="80"
         />
         <div class="backup-create-actions">
+          <button type="button" id="btnSaveICloudBackup" class="btn-icloud btn-sm"> 아이클라우드 저장</button>
           <button type="button" id="btnCreateCloudBackup" class="btn-primary btn-sm">☁️ 클라우드 백업 저장</button>
-          <button type="button" id="btnCreateLocalBackup" class="btn-secondary btn-sm">💽 브라우저 안전백업 저장</button>
-          <button type="button" id="btnDownloadJsonBackup" class="btn-secondary btn-sm">📥 백업 파일(.json) 다운로드</button>
+          <button type="button" id="btnCreateLocalBackup" class="btn-secondary btn-sm">💽 브라우저 안전백업</button>
+          <button type="button" id="btnDownloadJsonBackup" class="btn-secondary btn-sm">📥 파일(.json) 다운로드</button>
           <button type="button" id="btnTriggerJsonRestore" class="btn-secondary btn-sm">📤 파일에서 복원</button>
           <input type="file" id="jsonRestoreFileInput" accept=".json,application/json" hidden />
         </div>
       </div>
 
-      <!-- ① 클라우드 백업 공간 목록 -->
+      <!-- ①  내 아이클라우드(iCloud Drive) 백업 공간 -->
       <div class="backup-section">
         <div class="backup-section-head">
-          <h4>☁️ 클라우드 백업 공간 <span class="backup-sub-tag">영구 서버 보관 · 매일 자동 일일 백업</span></h4>
+          <h4> 내 아이클라우드 (iCloud Drive) <span class="backup-sub-tag" id="icloudFolderTag">폴더 연결 시 1클릭 직접 저장·복원</span></h4>
+          <div style="display:flex;gap:6px;">
+            <button type="button" id="btnConnectICloudFolder" class="btn-mini btn-mini-primary">📁 아이클라우드 폴더 선택</button>
+            <button type="button" id="btnRefreshICloudBackups" class="btn-mini">🔄 새로고침</button>
+          </div>
+        </div>
+        <div id="icloudBackupList" class="backup-list">
+          <div class="backup-empty">불러오는 중...</div>
+        </div>
+      </div>
+
+      <!-- ② 클라우드 백업 공간 목록 -->
+      <div class="backup-section">
+        <div class="backup-section-head">
+          <h4>☁️ 팀 공유 클라우드 백업 공간 <span class="backup-sub-tag">영구 서버 보관 · 매일 자동 일일 백업</span></h4>
           <button type="button" id="btnRefreshCloudBackups" class="btn-mini">🔄 새로고침</button>
         </div>
         <div id="cloudBackupList" class="backup-list">
@@ -501,7 +516,7 @@
         </div>
       </div>
 
-      <!-- ② 브라우저 내장 안전 백업 목록 -->
+      <!-- ③ 브라우저 내장 안전 백업 목록 -->
       <div class="backup-section">
         <div class="backup-section-head">
           <h4>💽 브라우저 안전 백업 공간 <span class="backup-sub-tag">오프라인에서도 최대 15개 보관</span></h4>

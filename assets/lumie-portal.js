@@ -624,6 +624,79 @@
       .join("");
   }
 
+  async function renderICloudBackupsList({ requestPermission = false } = {}) {
+    const container = $("icloudBackupList");
+    const tag = $("icloudFolderTag");
+    if (!container || !C || typeof C.listICloudBackups !== "function") return;
+
+    const res = await C.listICloudBackups({ requestPermission });
+    if (!res.supported) {
+      if (tag) tag.textContent = "Mac 자동 백업 & 파일 저장 지원";
+      container.innerHTML = `
+        <div class="backup-empty">
+          현재 브라우저(Safari 등)에서는 보안상 폴더 직접 연결이 제한됩니다.<br />
+          <strong>Chrome</strong>에서 열면 아이클라우드 폴더를 직접 연결할 수 있으며,<br />
+          Mac에서는 <strong>30분마다 자동 + 바탕화면 [루미 →  아이클라우드 백업] 앱</strong>으로 아이클라우드(<code>LUMIE_아이클라우드_백업</code>)에 자동 저장됩니다!
+        </div>
+      `;
+      return;
+    }
+
+    if (!res.connected) {
+      if (tag) tag.textContent = "미연결 · 폴더 선택 1회로 연결";
+      container.innerHTML = `
+        <div class="backup-empty">
+          아이클라우드 백업 폴더가 아직 브라우저에 연결되지 않았습니다.<br />
+          오른쪽 위 <strong>[📁 아이클라우드 폴더 선택]</strong>을 눌러 <strong>iCloud Drive → LUMIE_아이클라우드_백업</strong> 폴더를 선택하시면<br />
+          앞으로 클릭 한 번에 내 아이클라우드로 바로 저장·복원됩니다!
+        </div>
+      `;
+      return;
+    }
+
+    if (tag) tag.textContent = `연결됨: ${res.folderName || "LUMIE_아이클라우드_백업"}`;
+
+    if (res.needsPermission) {
+      container.innerHTML = `
+        <div class="backup-empty">
+          <strong>${escapeHtml(res.folderName)}</strong> 폴더가 연결되어 있습니다.<br />
+          보안 확인을 위해 아래 버튼을 한 번 누르면 아이클라우드 백업 목록이 열립니다.<br />
+          <button type="button" class="btn-icloud btn-sm" style="margin-top:8px;" data-icloud-grant="1">🔓 아이클라우드 백업 목록 열기</button>
+        </div>
+      `;
+      return;
+    }
+
+    if (!res.items || res.items.length === 0) {
+      container.innerHTML = `
+        <div class="backup-empty">
+          <strong>${escapeHtml(res.folderName)}</strong> 폴더가 연결되었습니다!<br />
+          위 <strong>[ 아이클라우드 저장]</strong> 버튼을 누르면 바로 아이클라우드에 백업 파일이 저장됩니다.
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = res.items
+      .map(
+        (item) => `
+          <div class="backup-row">
+            <div class="backup-row-info">
+              <div class="backup-row-label"> ${escapeHtml(item.name)}</div>
+              <div class="backup-row-meta">
+                <span>🕒 ${escapeHtml(formatBackupDate(item.lastModified))}</span>
+                <span>📦 ${Math.max(1, Math.round((item.size || 0) / 1024))} KB</span>
+              </div>
+            </div>
+            <div class="backup-row-actions">
+              <button type="button" class="btn-mini btn-mini-primary" data-restore-icloud="${escapeHtml(item.name)}">복원</button>
+            </div>
+          </div>
+        `
+      )
+      .join("");
+  }
+
   function openBackupModal() {
     if (B.isFactoryViewer(B.getSessionAuthor())) {
       showToast("공장 열람 전용 계정은 백업 공간에 접근할 수 없습니다.");
@@ -631,6 +704,7 @@
     }
     $("backupMemoInput").value = "";
     $("backupModal").hidden = false;
+    renderICloudBackupsList();
     renderLocalBackupsList();
     renderCloudBackupsList();
   }
@@ -801,6 +875,64 @@
     $("wsCloudStatusBtn")?.addEventListener("click", openCloudModal);
 
     // 백업 공간 모달 내부 이벤트
+    $("btnSaveICloudBackup")?.addEventListener("click", async () => {
+      if (!C || typeof C.saveBackupToICloudFolder !== "function") return;
+      const memo = $("backupMemoInput").value.trim();
+      const res = await C.saveBackupToICloudFolder(memo);
+      if (res.ok) {
+        $("backupMemoInput").value = "";
+        if (res.fallbackDownload) {
+          showToast(` ${res.message}`);
+        } else {
+          showToast(` 아이클라우드 저장 완료: ${res.folderName}/${res.filename}`);
+          renderICloudBackupsList();
+        }
+      } else if (!res.cancelled) {
+        showToast(`⚠️ ${res.error || "아이클라우드 저장 실패"}`);
+      }
+    });
+
+    $("btnConnectICloudFolder")?.addEventListener("click", async () => {
+      if (!C || typeof C.connectICloudFolder !== "function") return;
+      const res = await C.connectICloudFolder();
+      if (res.ok) {
+        showToast(` 아이클라우드 폴더(${res.name}) 연결 완료! 이제 클릭 한 번에 바로 저장됩니다.`);
+        renderICloudBackupsList({ requestPermission: true });
+      } else if (!res.cancelled) {
+        showToast(`⚠️ ${res.error || "폴더 연결 실패"}`);
+      }
+    });
+
+    $("btnRefreshICloudBackups")?.addEventListener("click", () => {
+      renderICloudBackupsList({ requestPermission: true });
+    });
+
+    $("icloudBackupList")?.addEventListener("click", async (e) => {
+      if (e.target.closest("[data-icloud-grant]")) {
+        renderICloudBackupsList({ requestPermission: true });
+        return;
+      }
+      const restoreBtn = e.target.closest("[data-restore-icloud]");
+      if (restoreBtn && C) {
+        const filename = restoreBtn.dataset.restoreIcloud;
+        if (
+          !window.confirm(
+            `내 아이클라우드 백업 파일 '${filename}' 시점으로 1~6번 대시보드 전체를 복원할까요?\n(복원 직전 현재 상태는 브라우저 안전 백업에 자동 저장되며, 복원된 데이터는 다른 컴퓨터에도 즉시 반영됩니다)`
+          )
+        ) {
+          return;
+        }
+        const res = await C.restoreFromICloudFile(filename);
+        if (res.ok) {
+          showToast(`✅ 아이클라우드 백업 '${res.filename}' 시점으로 전체 복원 완료!`);
+          refreshHomeSummary();
+          renderLocalBackupsList();
+        } else {
+          showToast(`⚠️ 복원 실패: ${res.error}`);
+        }
+      }
+    });
+
     $("btnCreateCloudBackup")?.addEventListener("click", async () => {
       if (!C) return;
       if (!C.isConfigured()) {

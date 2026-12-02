@@ -785,6 +785,238 @@
     });
   }
 
+  // ──────────────────────────────
+  // 백업 공간 ④:  아이클라우드(iCloud Drive) 폴더 직접 연결 & 저장/복원
+  // ──────────────────────────────
+  const ICLOUD_IDB_NAME = "lumie_icloud_vault_v1";
+  const ICLOUD_STORE = "handles";
+  const ICLOUD_KEY = "icloud_backup_dir";
+
+  function isDirectoryPickerSupported() {
+    return typeof global.showDirectoryPicker === "function";
+  }
+
+  function openICloudIdb() {
+    return new Promise((resolve, reject) => {
+      if (!global.indexedDB) {
+        reject(new Error("IndexedDB 미지원"));
+        return;
+      }
+      const req = global.indexedDB.open(ICLOUD_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(ICLOUD_STORE)) {
+          db.createObjectStore(ICLOUD_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function getSavedICloudHandle() {
+    try {
+      const db = await openICloudIdb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(ICLOUD_STORE, "readonly");
+        const req = tx.objectStore(ICLOUD_STORE).get(ICLOUD_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function setSavedICloudHandle(handle) {
+    try {
+      const db = await openICloudIdb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(ICLOUD_STORE, "readwrite");
+        if (handle) {
+          tx.objectStore(ICLOUD_STORE).put(handle, ICLOUD_KEY);
+        } else {
+          tx.objectStore(ICLOUD_STORE).delete(ICLOUD_KEY);
+        }
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  async function getICloudFolderInfo() {
+    if (!isDirectoryPickerSupported()) {
+      return { supported: false, connected: false, name: "", permission: "none" };
+    }
+    const handle = await getSavedICloudHandle();
+    if (!handle) {
+      return { supported: true, connected: false, name: "", permission: "none" };
+    }
+    let perm = "prompt";
+    try {
+      perm = await handle.queryPermission({ mode: "readwrite" });
+    } catch {}
+    return { supported: true, connected: true, name: handle.name || "LUMIE_아이클라우드_백업", permission: perm };
+  }
+
+  async function connectICloudFolder() {
+    if (isFactoryViewer()) return { ok: false, error: "공장 계정은 백업 폴더를 연결할 수 없습니다." };
+    if (!isDirectoryPickerSupported()) {
+      return {
+        ok: false,
+        unsupported: true,
+        error: "현재 브라우저(Safari 등)에서는 폴더 직접 선택을 지원하지 않습니다. Chrome에서 사용하시거나 바탕화면 [루미 →  아이클라우드 백업] 앱을 실행해 주세요.",
+      };
+    }
+    try {
+      const handle = await global.showDirectoryPicker({
+        id: "lumie-icloud-backup",
+        mode: "readwrite",
+        startIn: "documents",
+      });
+      await setSavedICloudHandle(handle);
+      return { ok: true, name: handle.name };
+    } catch (e) {
+      if (e && e.name === "AbortError") return { ok: false, cancelled: true };
+      return { ok: false, error: e.message || "폴더 선택 실패" };
+    }
+  }
+
+  async function disconnectICloudFolder() {
+    if (isFactoryViewer()) return;
+    await setSavedICloudHandle(null);
+  }
+
+  async function writeSnapshotToHandle(handle, label = "") {
+    const snapshot = collectSnapshot();
+    snapshot.backupLabel = String(label || "").trim() || `아이클라우드 백업 (${getNowLabel()})`;
+    const jsonText = JSON.stringify(snapshot, null, 2);
+
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}${String(d.getSeconds()).padStart(2, "0")}`;
+    const filename = `LUMIE_아이클라우드백업_${stamp}.json`;
+
+    const fh = await handle.getFileHandle(filename, { create: true });
+    const writable = await fh.createWritable();
+    await writable.write(jsonText);
+    await writable.close();
+
+    // 항상 최신본 파일도 함께 갱신
+    try {
+      const latestFh = await handle.getFileHandle("LUMIE_최신백업.json", { create: true });
+      const lw = await latestFh.createWritable();
+      await lw.write(jsonText);
+      await lw.close();
+    } catch {}
+
+    return filename;
+  }
+
+  async function saveBackupToICloudFolder(label = "") {
+    if (isFactoryViewer()) return { ok: false, error: "공장 계정은 백업을 저장할 수 없습니다." };
+    if (!isDirectoryPickerSupported()) {
+      // Safari 등 폴백: 일반 JSON 다운로드
+      const fn = downloadJsonBackup();
+      return {
+        ok: Boolean(fn),
+        fallbackDownload: true,
+        filename: fn,
+        message: "Safari에서는 파일로 다운로드되었습니다. [iCloud Drive → LUMIE_아이클라우드_백업] 폴더에 저장하거나 Chrome에서 폴더를 연결해 주세요.",
+      };
+    }
+
+    let handle = await getSavedICloudHandle();
+    if (!handle) {
+      const conn = await connectICloudFolder();
+      if (!conn.ok) return conn;
+      handle = await getSavedICloudHandle();
+    }
+    if (!handle) return { ok: false, error: "아이클라우드 폴더를 찾을 수 없습니다." };
+
+    try {
+      let perm = await handle.queryPermission({ mode: "readwrite" });
+      if (perm !== "granted") {
+        perm = await handle.requestPermission({ mode: "readwrite" });
+      }
+      if (perm !== "granted") {
+        return { ok: false, error: "폴더 쓰기 권한이 허용되지 않았습니다." };
+      }
+
+      const filename = await writeSnapshotToHandle(handle, label);
+      getBridge()?.logActivity?.("portal", "아이클라우드 백업 저장", `${handle.name}/${filename}`, null, getActiveAuthor());
+      return { ok: true, filename, folderName: handle.name };
+    } catch (e) {
+      return { ok: false, error: `아이클라우드 저장 실패: ${e.message}` };
+    }
+  }
+
+  async function listICloudBackups({ requestPermission = false } = {}) {
+    if (!isDirectoryPickerSupported()) {
+      return { ok: false, supported: false, connected: false, items: [] };
+    }
+    const handle = await getSavedICloudHandle();
+    if (!handle) {
+      return { ok: true, supported: true, connected: false, items: [] };
+    }
+    try {
+      let perm = await handle.queryPermission({ mode: "read" });
+      if (perm !== "granted" && requestPermission) {
+        perm = await handle.requestPermission({ mode: "read" });
+      }
+      if (perm !== "granted") {
+        return { ok: true, supported: true, connected: true, needsPermission: true, folderName: handle.name, items: [] };
+      }
+
+      const items = [];
+      for await (const entry of handle.values()) {
+        if (entry.kind === "file" && entry.name.endsWith(".json") && entry.name.startsWith("LUMIE_")) {
+          try {
+            const file = await entry.getFile();
+            items.push({
+              name: entry.name,
+              size: file.size,
+              lastModified: new Date(file.lastModified).toISOString(),
+            });
+          } catch {}
+        }
+      }
+      items.sort((a, b) => new Date(b.lastModified) - new Date(a.lastModified));
+      return { ok: true, supported: true, connected: true, folderName: handle.name, items: items.slice(0, 30) };
+    } catch (e) {
+      return { ok: false, supported: true, connected: true, folderName: handle.name, items: [], error: e.message };
+    }
+  }
+
+  async function restoreFromICloudFile(filename) {
+    if (isFactoryViewer()) return { ok: false, error: "공장 계정은 복원할 수 없습니다." };
+    const handle = await getSavedICloudHandle();
+    if (!handle) return { ok: false, error: "연결된 아이클라우드 폴더가 없습니다." };
+    try {
+      let perm = await handle.queryPermission({ mode: "read" });
+      if (perm !== "granted") perm = await handle.requestPermission({ mode: "read" });
+      if (perm !== "granted") return { ok: false, error: "폴더 읽기 권한이 필요합니다." };
+
+      const fh = await handle.getFileHandle(filename);
+      const file = await fh.getFile();
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || !parsed.data || typeof parsed.data !== "object") {
+        return { ok: false, error: "올바른 LUMIE 백업 파일이 아닙니다." };
+      }
+      createLocalBackup(`아이클라우드 복원 직전 자동 안전백업 (${getNowLabel()})`);
+      applySnapshot(parsed, { reason: "icloud-backup-restored", author: getActiveAuthor() });
+      getBridge()?.logActivity?.("portal", "아이클라우드 백업 복원", `${handle.name}/${filename} 시점으로 전체 복원`, null, getActiveAuthor());
+      if (isConfigured()) {
+        await pushNow({ silent: false });
+      }
+      return { ok: true, filename };
+    } catch (e) {
+      return { ok: false, error: `아이클라우드 복원 실패: ${e.message}` };
+    }
+  }
+
   function getSetupSql() {
     return `-- LUMIE 통합 대시보드 실시간 동기화 & 클라우드 백업 공간 테이블 (최초 1회만 실행)
 CREATE TABLE IF NOT EXISTS public.lumie_sync_state (
@@ -845,7 +1077,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.lumie_backups TO anon, auth
           msg.reason === "cloud-pulled" ||
           msg.reason === "backup-restored" ||
           msg.reason === "local-backup-restored" ||
-          msg.reason === "file-backup-restored"
+          msg.reason === "file-backup-restored" ||
+          msg.reason === "icloud-backup-restored"
         ) {
           return;
         }
@@ -905,6 +1138,13 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.lumie_backups TO anon, auth
     deleteLocalBackup,
     downloadJsonBackup,
     restoreFromJsonFile,
+    isDirectoryPickerSupported,
+    getICloudFolderInfo,
+    connectICloudFolder,
+    disconnectICloudFolder,
+    saveBackupToICloudFolder,
+    listICloudBackups,
+    restoreFromICloudFile,
     getSetupSql,
   };
 })(window);

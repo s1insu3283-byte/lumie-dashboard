@@ -17,13 +17,15 @@
   --terracotta: #b86439;
   --terracotta-dark: #944c27;
 
-  /* 5개 카드 포인트 컬러 (모두 모카·크림과 자연스럽게 어울리는 톤다운 컬러) */
+  /* 6개 카드 포인트 컬러 (모두 모카·크림과 자연스럽게 어울리는 톤다운 컬러) */
   --c-order: #b86439;
   --c-order-bg: #fdf1e8;
   --c-ledger: #3b6ea5;
   --c-ledger-bg: #eef5fc;
   --c-fund: #3c8669;
   --c-fund-bg: #edf7f2;
+  --c-factory: #c05621;
+  --c-factory-bg: #fff2e8;
   --c-strategy: #7c5c99;
   --c-strategy-bg: #f5effa;
   --c-checklist: #b6802b;
@@ -284,6 +286,7 @@ button, input, select {
   width: 100%;
 }
 
+.menu-grid-3,
 .menu-grid-top {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -304,7 +307,7 @@ button, input, select {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 248px;
+  min-height: 242px;
   box-shadow: var(--shadow-md);
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
               box-shadow 0.2s ease,
@@ -341,6 +344,7 @@ button, input, select {
 .card-order     { --card-accent: var(--c-order);     --card-soft: var(--c-order-bg); }
 .card-ledger    { --card-accent: var(--c-ledger);    --card-soft: var(--c-ledger-bg); }
 .card-fund      { --card-accent: var(--c-fund);      --card-soft: var(--c-fund-bg); }
+.card-factory   { --card-accent: var(--c-factory);   --card-soft: var(--c-factory-bg); }
 .card-strategy  { --card-accent: var(--c-strategy);  --card-soft: var(--c-strategy-bg); }
 .card-checklist { --card-accent: var(--c-checklist); --card-soft: var(--c-checklist-bg); }
 
@@ -813,12 +817,17 @@ button, input, select {
   margin-bottom: 18px;
 }
 
+.pin-author-grid-4 {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
 .pin-author-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 12px 8px;
+  gap: 5px;
+  padding: 11px 8px;
   border-radius: 16px;
   border: 2px solid var(--cream-border);
   background: #ffffff;
@@ -839,6 +848,25 @@ button, input, select {
   background: var(--peach-soft);
   color: var(--mocha-deep);
   box-shadow: 0 4px 12px rgba(184, 100, 57, 0.16);
+}
+
+.pin-author-factory {
+  border-style: dashed;
+}
+
+.pin-author-factory.active {
+  border-style: solid;
+  border-color: var(--c-factory);
+  background: var(--c-factory-bg);
+}
+
+.pin-role-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--c-factory);
+  background: rgba(192, 86, 33, 0.12);
+  padding: 1px 7px;
+  border-radius: 999px;
 }
 
 .pin-avatar {
@@ -1171,8 +1199,20 @@ button, input, select {
   box-shadow: 0 12px 30px rgba(45, 31, 23, 0.32);
 }
 
+/* 공장 열람전용 로그인 시 홈 화면에 4번 카드만 중앙 정렬 표시 */
+body.factory-viewer-portal #homeMenuGridBottom {
+  display: flex;
+  justify-content: center;
+}
+
+body.factory-viewer-portal .menu-card.card-factory {
+  width: 100%;
+  max-width: 480px;
+}
+
 /* 반응형 */
 @media (max-width: 960px) {
+  .menu-grid-3,
   .menu-grid-top {
     grid-template-columns: 1fr;
   }

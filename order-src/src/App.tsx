@@ -19,6 +19,7 @@ import { getColorTheme } from './utils/colorTheme';
 import {
   getCurrentOperator,
   syncAddedStoreToLedger,
+  syncDesignToFactory,
   syncOrdersToLedger,
   removeOrderFromLedger,
   logOrderActivity,
@@ -291,12 +292,21 @@ export const App: React.FC = () => {
           applyVat: true,
           items: PRESETS[0].items,
         };
+        const next = {
+          ...existing,
+          ...updates,
+        };
+        if (updates.colorVariants || updates.styleNo || updates.productName) {
+          const gName = garments.find((g) => g.id === selectedGarmentId)?.name || next.productName;
+          const colors = (next.colorVariants || []).map((cv) => cv.color).filter(Boolean);
+          syncDesignToFactory(
+            { id: selectedGarmentId, name: gName, code: next.styleNo, colors },
+            getCurrentOperator()
+          );
+        }
         return {
           ...prev,
-          [selectedGarmentId]: {
-            ...existing,
-            ...updates,
-          },
+          [selectedGarmentId]: next,
         };
       });
     },
@@ -399,10 +409,11 @@ export const App: React.FC = () => {
     }
   };
 
-  // 2단계: 의류 추가 핸들러
+  // 2단계: 의류 추가 핸들러 (→ 4번 공장 발주 디자인 자동 추가)
   const handleAddGarment = (name: string) => {
     const op = getCurrentOperator();
     const newId = generateId();
+    const styleNo = `ST-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
     const newGarment: Garment = { id: newId, name, createdBy: op };
     setGarments((prev) => [...prev, newGarment]);
 
@@ -411,7 +422,7 @@ export const App: React.FC = () => {
       ...prev,
       [newId]: {
         productName: name,
-        styleNo: `ST-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+        styleNo,
         clientName: '',
         colorVariants: [
           { id: generateId(), color: '블랙', qty: 50 },
@@ -433,7 +444,8 @@ export const App: React.FC = () => {
 
     setSelectedGarmentId(newId);
     setActiveColor('블랙');
-    logOrderActivity('의류 디자인 추가', `'${name}' 의류 디자인 등록`, null, op);
+    syncDesignToFactory({ id: newId, name, code: styleNo, colors: ['블랙', '화이트'] }, op);
+    logOrderActivity('의류 디자인 추가', `'${name}' 의류 디자인 등록 (4번 공장발주 자동연동)`, null, op);
   };
 
   const handleDeleteGarment = async (id: string) => {
@@ -465,7 +477,7 @@ export const App: React.FC = () => {
     }
   };
 
-  // 상단 발주 바에서 모든 색상 일괄 주문 적용 (→ 2번 매장별 입출금 출고 금액 자동 반영)
+  // 상단 발주 바에서 모든 색상 일괄 주문 적용 (→ 2번 출고 금액 + 4번 공장 발주 색상별 수량 전부 자동 반영)
   const handleApplyBatchOrdersToStore = (
     newOrders: Array<Omit<StoreOrder, 'id'>>,
     openDashboardImmediately: boolean
@@ -480,7 +492,14 @@ export const App: React.FC = () => {
 
     if (ordersWithId.length > 0) {
       const targetStore = stores.find((s) => s.id === ordersWithId[0].storeId);
-      syncOrdersToLedger(ordersWithId, targetStore?.name || '매장', op);
+      const matchedGarment = garments.find((g) => g.name === ordersWithId[0].garmentName);
+      const matchedCost = matchedGarment ? garmentCostsMap[matchedGarment.id] : currentGarmentCost;
+      const designColors = (matchedCost?.colorVariants || []).map((cv) => cv.color).filter(Boolean);
+      syncOrdersToLedger(ordersWithId, targetStore?.name || '매장', op, {
+        designId: matchedGarment?.id || selectedGarmentId,
+        designCode: matchedCost?.styleNo || '',
+        designColors,
+      });
     }
 
     if (openDashboardImmediately && newOrders.length > 0) {
@@ -489,13 +508,20 @@ export const App: React.FC = () => {
     }
   };
 
-  // 매장 대시보드 수동 주문 핸들러 (→ 2번 매장별 입출금 출고 금액 자동 반영)
+  // 매장 대시보드 수동 주문 핸들러 (→ 2번 출고 금액 + 4번 공장 발주 자동 반영)
   const handleAddOrder = (order: Omit<StoreOrder, 'id'>) => {
     const op = getCurrentOperator();
     const newOrder: StoreOrder = { ...order, author: order.author || op, id: generateId() };
     setOrders((prev) => [...prev, newOrder]);
     const targetStore = stores.find((s) => s.id === newOrder.storeId);
-    syncOrdersToLedger([newOrder], targetStore?.name || '매장', op);
+    const matchedGarment = garments.find((g) => g.name === newOrder.garmentName);
+    const matchedCost = matchedGarment ? garmentCostsMap[matchedGarment.id] : undefined;
+    const designColors = (matchedCost?.colorVariants || []).map((cv) => cv.color).filter(Boolean);
+    syncOrdersToLedger([newOrder], targetStore?.name || '매장', op, {
+      designId: matchedGarment?.id || null,
+      designCode: matchedCost?.styleNo || '',
+      designColors,
+    });
   };
 
   const handleDeleteOrder = (orderId: string) => {
@@ -537,16 +563,18 @@ export const App: React.FC = () => {
 
   // 상단 샘플 프리셋 선택 시: 2단계 의류 종류 디자인도 실시간으로 함께 변경/추가 및 선택
   const handleSelectPreset = (preset: Preset) => {
+    const op = getCurrentOperator();
     const existing = garments.find((g) => g.name === preset.name);
 
     if (existing) {
       setSelectedGarmentId(existing.id);
       if (!garmentCostsMap[existing.id]) {
+        const styleNo = `ST-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
         setGarmentCostsMap((prev) => ({
           ...prev,
           [existing.id]: {
             productName: preset.name,
-            styleNo: `ST-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+            styleNo,
             clientName: '',
             colorVariants: [
               { id: generateId(), color: '블랙', qty: Math.round(preset.orderQty * 0.6) },
@@ -562,13 +590,14 @@ export const App: React.FC = () => {
       }
     } else {
       const newId = generateId();
-      const newGarment: Garment = { id: newId, name: preset.name };
+      const styleNo = `ST-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
+      const newGarment: Garment = { id: newId, name: preset.name, createdBy: op };
       setGarments((prev) => [...prev, newGarment]);
       setGarmentCostsMap((prev) => ({
         ...prev,
         [newId]: {
           productName: preset.name,
-          styleNo: `ST-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+          styleNo,
           clientName: '',
           colorVariants: [
             { id: generateId(), color: '블랙', qty: Math.round(preset.orderQty * 0.6) },
@@ -581,6 +610,7 @@ export const App: React.FC = () => {
           items: preset.items.map((item) => ({ ...item, id: generateId() })),
         },
       }));
+      syncDesignToFactory({ id: newId, name: preset.name, code: styleNo, colors: ['블랙', '화이트'] }, op);
       setSelectedGarmentId(newId);
       setActiveColor('블랙');
     }

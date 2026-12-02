@@ -1,11 +1,19 @@
 /**
- * LUMIE 통합 대시보드 브릿지 (인증 · 작업자 세션 · 1↔2↔3 자동 데이터 연동 · 통합 작업이력)
- * 모든 모듈(메인 포털 + 1~5번 하위 대시보드)이 동일 오리진에서 공유합니다.
+ * LUMIE 통합 대시보드 브릿지
+ * - 통합 4자리 PIN 인증 (신인수 · 김문철 · 김은순 + 공장 열람전용)
+ * - 1↔2↔3↔4 실시간 자동 데이터 연동:
+ *   ① 1번 발주 매장 추가 → 2번 매장별 입출금 + 4번 공장 발주 자동 추가
+ *   ② 1번 발주 디자인 추가 → 4번 공장 발주 디자인 자동 추가
+ *   ③ 1번 발주 등록(색상별 수량) → 2번 출고 금액 + 4번 공장 발주 색상별 수량 자동 반영
+ *   ④ 2번 매장별 총 입금금액 → 3번 자금관리 유보금 입금 내역 날짜별 자동 반영
+ * - 1~6번 전체 통합 작업 이력(Activity Log)
  */
 (function (global) {
   "use strict";
 
-  const AUTHORS = ["신인수", "김문철", "김은순"];
+  const FACTORY_VIEWER = "공장";
+  const ADMIN_AUTHORS = ["신인수", "김문철", "김은순"];
+  const AUTHORS = ["신인수", "김문철", "김은순", FACTORY_VIEWER];
   const DEFAULT_PIN = "0000";
 
   const KEYS = {
@@ -16,17 +24,21 @@
     ACTIVITY_LOG: "lumie_activity_log_v1",
     ORDER_STORES: "app_stores",
     ORDER_RECENT_STORES: "app_recent_store_ids",
+    ORDER_GARMENTS: "app_garments",
+    ORDER_COSTS: "app_garment_costs_map_v4",
     ORDER_LIST: "app_store_orders",
     STORE_LEDGER: "shin_kim_store_ledger_v2",
     PARTNERSHIP: "partnership_ledger_v1",
+    FACTORY: "lumie_factory_order_dashboard_v1",
   };
 
   const MODULE_META = {
     order: { num: 1, name: "발주 대시보드", color: "#B85D19" },
     "store-ledger": { num: 2, name: "매장별 입출금", color: "#2563EB" },
     partnership: { num: 3, name: "자금관리", color: "#059669" },
-    strategy: { num: 4, name: "사업전략 보고서", color: "#7C3AED" },
-    checklist: { num: 5, name: "수출 체크리스트", color: "#D97706" },
+    factory: { num: 4, name: "공장 발주 대시보드", color: "#C2410C" },
+    strategy: { num: 5, name: "사업전략 보고서", color: "#7C3AED" },
+    checklist: { num: 6, name: "수출 체크리스트", color: "#D97706" },
     portal: { num: 0, name: "통합 메인", color: "#6E5548" },
   };
 
@@ -38,11 +50,23 @@
     return AUTHORS.includes(name) ? name : AUTHORS[0];
   }
 
+  function isFactoryViewer(author) {
+    const target = author !== undefined && author !== null ? author : getActiveAuthor();
+    return target === FACTORY_VIEWER;
+  }
+
+  function canAccessModule(moduleId, author) {
+    if (isFactoryViewer(author)) {
+      return moduleId === "factory";
+    }
+    return true;
+  }
+
   function isValidPin(pin) {
     return /^\d{4}$/.test(String(pin ?? ""));
   }
 
-  // store-ledger와 완전히 동일한 결정론적 PIN 해시 (기존 비밀번호 호환)
+  // 결정론적 4자리 PIN 해시 (기존 저장된 비밀번호와 100% 호환)
   function hashPin(author, pin) {
     const input = `ledger_pin_salt_v1::${author}::${pin}`;
     let h1 = 0xdeadbeef;
@@ -114,15 +138,18 @@
     const stored = safeReadJson(KEYS.AUTH_PINS, null);
     if (stored && typeof stored === "object") {
       const merged = { ...defaults };
+      let needsSave = false;
       for (const a of AUTHORS) {
         if (typeof stored[a] === "string" && stored[a].startsWith("pin1_")) {
           merged[a] = stored[a];
+        } else {
+          needsSave = true;
         }
       }
+      if (needsSave) safeWriteJson(KEYS.AUTH_PINS, merged);
       return merged;
     }
 
-    // 기존 store-ledger에 저장된 PIN이 있다면 자동 마이그레이션
     const legacyLedger = safeReadJson(KEYS.STORE_LEDGER, null);
     if (legacyLedger && legacyLedger.authorPins && typeof legacyLedger.authorPins === "object") {
       const migrated = { ...defaults };
@@ -147,6 +174,10 @@
   }
 
   function changePin(author, currentPin, newPin) {
+    // 공장 열람전용 계정은 비밀번호 변경 불가
+    if (isFactoryViewer(getSessionAuthor())) {
+      return { ok: false, error: "공장 열람 전용 계정은 비밀번호를 변경할 수 없습니다." };
+    }
     const norm = normalizeAuthor(author);
     if (!isValidPin(currentPin)) return { ok: false, error: "현재 비밀번호를 숫자 4자리로 입력해 주세요." };
     if (!verifyPin(norm, currentPin)) return { ok: false, error: `'${norm}' 작업자의 현재 비밀번호가 맞지 않습니다.` };
@@ -157,14 +188,13 @@
     pins[norm] = hashPin(norm, newPin);
     safeWriteJson(KEYS.AUTH_PINS, pins);
 
-    // store-ledger 상태에도 미러링
     const ledger = safeReadJson(KEYS.STORE_LEDGER, null);
     if (ledger && typeof ledger === "object") {
       ledger.authorPins = { ...pins };
       safeWriteJson(KEYS.STORE_LEDGER, ledger);
     }
 
-    logActivity("portal", "비밀번호 변경", `${norm} 작업자 4자리 PIN 변경`, null, norm);
+    logActivity("portal", "비밀번호 변경", `${norm} 작업자 4자리 PIN 변경`, null, getActiveAuthor());
     broadcast({ type: "lumie:pins-updated" });
     return { ok: true };
   }
@@ -194,18 +224,31 @@
     const norm = normalizeAuthor(author);
     try {
       sessionStorage.setItem(KEYS.SESSION_AUTHOR, norm);
-      sessionStorage.setItem(KEYS.LEGACY_SESSION_AUTHOR, norm);
+      if (ADMIN_AUTHORS.includes(norm)) {
+        sessionStorage.setItem(KEYS.LEGACY_SESSION_AUTHOR, norm);
+      } else {
+        sessionStorage.removeItem(KEYS.LEGACY_SESSION_AUTHOR);
+      }
       localStorage.setItem(KEYS.LAST_AUTHOR, norm);
     } catch {}
 
-    // store-ledger의 activeAuthor도 동기화
-    const ledger = safeReadJson(KEYS.STORE_LEDGER, null);
-    if (ledger && typeof ledger === "object") {
-      ledger.activeAuthor = norm;
-      safeWriteJson(KEYS.STORE_LEDGER, ledger);
+    if (ADMIN_AUTHORS.includes(norm)) {
+      const ledger = safeReadJson(KEYS.STORE_LEDGER, null);
+      if (ledger && typeof ledger === "object") {
+        ledger.activeAuthor = norm;
+        safeWriteJson(KEYS.STORE_LEDGER, ledger);
+      }
     }
 
-    logActivity("portal", "작업자 로그인", `${norm} 작업자로 통합 대시보드 인증`, null, norm);
+    logActivity(
+      "portal",
+      norm === FACTORY_VIEWER ? "공장 작업자 열람 로그인" : "작업자 로그인",
+      norm === FACTORY_VIEWER
+        ? "공장 전용(열람전용) 계정으로 공장 발주 대시보드 입장"
+        : `${norm} 작업자로 통합 대시보드 인증`,
+      null,
+      norm
+    );
     broadcast({ type: "lumie:author-changed", author: norm });
     return norm;
   }
@@ -223,7 +266,7 @@
   }
 
   // ──────────────────────────────
-  // 2. 통합 작업 이력 (모든 행위 작업자 기록)
+  // 2. 통합 작업 이력
   // ──────────────────────────────
   function getActivityLog() {
     const list = safeReadJson(KEYS.ACTIVITY_LOG, []);
@@ -243,7 +286,10 @@
       moduleName: meta.name,
       action: String(action || "작업"),
       detail: String(detail || ""),
-      amount: amount !== null && amount !== undefined && !Number.isNaN(Number(amount)) ? Number(amount) : null,
+      amount:
+        amount !== null && amount !== undefined && !Number.isNaN(Number(amount))
+          ? Number(amount)
+          : null,
     };
     const log = getActivityLog();
     log.unshift(entry);
@@ -254,6 +300,7 @@
   }
 
   function clearActivityLog() {
+    if (isFactoryViewer()) return;
     safeWriteJson(KEYS.ACTIVITY_LOG, []);
     broadcast({ type: "lumie:activity-updated" });
   }
@@ -264,17 +311,14 @@
   function broadcast(payload) {
     const msg = { ...payload, _lumie: true, ts: Date.now() };
     try {
-      // 상위 포털로 전송
       if (global.parent && global.parent !== global) {
         global.parent.postMessage(msg, "*");
       }
     } catch {}
     try {
-      // 현재 윈도우 커스텀 이벤트 발생
       global.dispatchEvent(new CustomEvent("lumie:event", { detail: msg }));
     } catch {}
     try {
-      // 현재 윈도우에 iframe들이 있다면 모두에게 브로드캐스트
       const frames = global.document ? global.document.querySelectorAll("iframe") : [];
       frames.forEach((f) => {
         try {
@@ -293,86 +337,49 @@
   }
 
   // ──────────────────────────────
-  // 4. 데이터 자동 연동 엔진 (1 ↔ 2 ↔ 3)
+  // 4. 데이터 자동 연동 엔진 (1 ↔ 2 ↔ 3 & 1 ↔ 4)
   // ──────────────────────────────
+  const DEFAULT_BASE_STORES = [
+    { id: "store-1", name: "홍콩 침사추이 플래그십" },
+    { id: "store-2", name: "대만 타이베이 신이점" },
+    { id: "store-3", name: "동대문 디자인센터 본점" },
+    { id: "store-4", name: "홍콩 센트럴 IFC몰점" },
+    { id: "store-5", name: "대만 가오슝 한신점" },
+  ];
+
+  const DEFAULT_BASE_DESIGNS = [
+    { id: "design-1", name: "20수 싱글 오버핏 반팔 티셔츠", code: "TS-2026-01", defaultColors: ["블랙", "화이트", "멜란지 그레이"] },
+    { id: "design-2", name: "경량 덕다운 퀄팅 패딩 조끼", code: "VT-2026-02", defaultColors: ["블랙", "카키", "베이지"] },
+    { id: "design-3", name: "테이퍼드 밴딩 슬랙스 바지", code: "PT-2026-03", defaultColors: ["차콜", "네이비", "블랙"] },
+    { id: "design-4", name: "헤비웨이트 후드 윈드브레이커 잠바", code: "JK-2026-04", defaultColors: ["블랙", "베이지", "카키"] },
+  ];
+
   function ensureStoreLedgerState() {
     let ledger = safeReadJson(KEYS.STORE_LEDGER, null);
     if (ledger && typeof ledger === "object" && Array.isArray(ledger.stores)) {
       return ledger;
     }
 
-    // 최초 초기화: 1번 발주 대시보드의 매장 목록이 있다면 자동으로 가져와서 일관성 유지
     const orderStores = safeReadJson(KEYS.ORDER_STORES, []);
-    const baseStores =
-      Array.isArray(orderStores) && orderStores.length > 0
-        ? orderStores.map((os, idx) => ({
-            id: `st_ord_${os.id}`,
-            linkedOrderStoreId: os.id,
-            name: os.name,
-            contact: "",
-            memo: "발주 대시보드 자동 연동",
-            createdBy: os.createdBy || getActiveAuthor(),
-            createdAt: Date.now() - (orderStores.length - idx) * 1000,
-            records: [],
-          }))
-        : [
-            {
-              id: "st_ord_store-1",
-              linkedOrderStoreId: "store-1",
-              name: "홍콩 침사추이 플래그십",
-              contact: "",
-              memo: "발주 대시보드 자동 연동",
-              createdBy: "신인수",
-              createdAt: Date.now() - 5000,
-              records: [],
-            },
-            {
-              id: "st_ord_store-2",
-              linkedOrderStoreId: "store-2",
-              name: "대만 타이베이 신이점",
-              contact: "",
-              memo: "발주 대시보드 자동 연동",
-              createdBy: "신인수",
-              createdAt: Date.now() - 4000,
-              records: [],
-            },
-            {
-              id: "st_ord_store-3",
-              linkedOrderStoreId: "store-3",
-              name: "동대문 디자인센터 본점",
-              contact: "",
-              memo: "발주 대시보드 자동 연동",
-              createdBy: "신인수",
-              createdAt: Date.now() - 3000,
-              records: [],
-            },
-            {
-              id: "st_ord_store-4",
-              linkedOrderStoreId: "store-4",
-              name: "홍콩 센트럴 IFC몰점",
-              contact: "",
-              memo: "발주 대시보드 자동 연동",
-              createdBy: "신인수",
-              createdAt: Date.now() - 2000,
-              records: [],
-            },
-            {
-              id: "st_ord_store-5",
-              linkedOrderStoreId: "store-5",
-              name: "대만 가오슝 한신점",
-              contact: "",
-              memo: "발주 대시보드 자동 연동",
-              createdBy: "신인수",
-              createdAt: Date.now() - 1000,
-              records: [],
-            },
-          ];
+    const srcStores =
+      Array.isArray(orderStores) && orderStores.length > 0 ? orderStores : DEFAULT_BASE_STORES;
+
+    const baseStores = srcStores.map((os, idx) => ({
+      id: `st_ord_${os.id}`,
+      linkedOrderStoreId: os.id,
+      name: os.name,
+      contact: "",
+      memo: "발주 대시보드 자동 연동",
+      createdBy: os.createdBy || ADMIN_AUTHORS[0],
+      createdAt: Date.now() - (srcStores.length - idx) * 1000,
+      records: [],
+    }));
 
     ledger = {
       version: 3,
       sortMode: "ko-first",
       onlyUnpaid: false,
-      activeAuthor: getActiveAuthor(),
+      activeAuthor: ADMIN_AUTHORS.includes(getActiveAuthor()) ? getActiveAuthor() : ADMIN_AUTHORS[0],
       authorPins: getPins(),
       theme: "light",
       updatedAt: new Date().toISOString(),
@@ -402,8 +409,351 @@
     return null;
   }
 
+  // ── 4번 공장 발주 대시보드 상태 보장 및 탐색 헬퍼 ──
+  function ensureFactoryState() {
+    let fState = safeReadJson(KEYS.FACTORY, null);
+    if (
+      fState &&
+      typeof fState === "object" &&
+      Array.isArray(fState.stores) &&
+      Array.isArray(fState.designs) &&
+      Array.isArray(fState.orders)
+    ) {
+      if (!Array.isArray(fState.dailyWorkLogs)) fState.dailyWorkLogs = [];
+      if (!Array.isArray(fState.workHistory)) fState.workHistory = [];
+      return fState;
+    }
+
+    // 최초 초기화: 1번 발주 대시보드에 저장된 매장/디자인/주문이 있다면 그대로 초기 반영
+    const orderStores = safeReadJson(KEYS.ORDER_STORES, []);
+    const orderGarments = safeReadJson(KEYS.ORDER_GARMENTS, []);
+    const orderCosts = safeReadJson(KEYS.ORDER_COSTS, {});
+    const orderList = safeReadJson(KEYS.ORDER_LIST, []);
+
+    const stores =
+      Array.isArray(orderStores) && orderStores.length > 0
+        ? orderStores.map((os) => ({
+            id: os.id,
+            linkedOrderStoreId: os.id,
+            name: os.name,
+            memo: "1번 발주 대시보드 자동 연동",
+          }))
+        : DEFAULT_BASE_STORES.map((s) => ({
+            id: s.id,
+            linkedOrderStoreId: s.id,
+            name: s.name,
+            memo: "1번 발주 대시보드 자동 연동",
+          }));
+
+    const designs =
+      Array.isArray(orderGarments) && orderGarments.length > 0
+        ? orderGarments.map((g, idx) => {
+            const cost = orderCosts && orderCosts[g.id];
+            const colors = Array.isArray(cost?.colorVariants)
+              ? Array.from(new Set(cost.colorVariants.map((cv) => String(cv.color || "").trim()).filter(Boolean)))
+              : ["블랙", "화이트"];
+            return {
+              id: `design_${g.id}`,
+              linkedGarmentId: g.id,
+              name: g.name,
+              code: cost?.styleNo || `ST-${new Date().getFullYear()}-${String(idx + 1).padStart(2, "0")}`,
+              defaultColors: colors.length > 0 ? colors : ["블랙", "화이트"],
+            };
+          })
+        : DEFAULT_BASE_DESIGNS.map((d) => ({ ...d, defaultColors: [...d.defaultColors] }));
+
+    const orders = [];
+    if (Array.isArray(orderList) && orderList.length > 0) {
+      orderList.forEach((o, idx) => {
+        const st =
+          stores.find((s) => s.linkedOrderStoreId === o.storeId || s.id === o.storeId) || stores[0];
+        let ds = designs.find(
+          (d) => String(d.name || "").trim().toLowerCase() === String(o.garmentName || "").trim().toLowerCase()
+        );
+        if (!ds && o.garmentName) {
+          ds = {
+            id: `design_ord_${Date.now()}_${idx}`,
+            name: String(o.garmentName).trim(),
+            code: "",
+            defaultColors: o.color ? [String(o.color).trim()] : ["블랙"],
+          };
+          designs.push(ds);
+        }
+        if (st && ds && Number(o.quantity || 0) > 0) {
+          const colorStr = String(o.color || "기본").trim();
+          if (colorStr && !ds.defaultColors.includes(colorStr)) {
+            ds.defaultColors.push(colorStr);
+          }
+          orders.push({
+            id: `ord_sync_${o.id}`,
+            linkedOrderId: o.id,
+            storeId: st.id,
+            designId: ds.id,
+            orderDate: o.orderDate || getTodayLocal(),
+            color: colorStr,
+            quantity: Math.max(1, Math.round(Number(o.quantity || 0))),
+            memo: o.memo || "1번 발주 자동연동",
+            author: o.author || ADMIN_AUTHORS[0],
+            createdAt: Date.now() - (orderList.length - idx) * 1000,
+          });
+        }
+      });
+    }
+
+    fState = {
+      version: 2,
+      activeAuthor: ADMIN_AUTHORS.includes(getActiveAuthor()) ? getActiveAuthor() : ADMIN_AUTHORS[0],
+      stores,
+      designs,
+      orders,
+      dailyWorkLogs: [],
+      workHistory: [],
+    };
+    safeWriteJson(KEYS.FACTORY, fState);
+    return fState;
+  }
+
+  function findFactoryStore(fState, orderStoreId, storeName) {
+    const trimmed = String(storeName || "").trim();
+    if (orderStoreId) {
+      const byLinked = fState.stores.find(
+        (s) => s.linkedOrderStoreId === orderStoreId || s.id === orderStoreId
+      );
+      if (byLinked) return byLinked;
+    }
+    if (trimmed) {
+      const byName = fState.stores.find(
+        (s) => String(s.name || "").trim().toLowerCase() === trimmed.toLowerCase()
+      );
+      if (byName) {
+        if (orderStoreId && !byName.linkedOrderStoreId) {
+          byName.linkedOrderStoreId = orderStoreId;
+        }
+        return byName;
+      }
+    }
+    return null;
+  }
+
+  function findFactoryDesign(fState, garmentId, designName) {
+    const trimmed = String(designName || "").trim();
+    if (garmentId) {
+      const byLinked = fState.designs.find(
+        (d) => d.linkedGarmentId === garmentId || d.id === garmentId || d.id === `design_${garmentId}`
+      );
+      if (byLinked) return byLinked;
+    }
+    if (trimmed) {
+      const byName = fState.designs.find(
+        (d) => String(d.name || "").trim().toLowerCase() === trimmed.toLowerCase()
+      );
+      if (byName) {
+        if (garmentId && !byName.linkedGarmentId) {
+          byName.linkedGarmentId = garmentId;
+        }
+        return byName;
+      }
+    }
+    return null;
+  }
+
   /**
-   * [자동연동 ①] 1번 발주 대시보드 매장 추가 → 2번 매장별 입출금 매장 자동 추가
+   * [자동연동 ①-A] 1번 매장 추가 → 4번 공장 발주 매장 자동 추가
+   */
+  function syncStoreToFactory({ id, name, author }) {
+    const cleanName = String(name || "").trim();
+    if (!cleanName) return { created: false };
+
+    const op = normalizeAuthor(author || getActiveAuthor());
+    const fState = ensureFactoryState();
+    const existing = findFactoryStore(fState, id, cleanName);
+
+    if (existing) {
+      if (id && !existing.linkedOrderStoreId) {
+        existing.linkedOrderStoreId = id;
+        safeWriteJson(KEYS.FACTORY, fState);
+      }
+      return { created: false, store: existing };
+    }
+
+    const newFactoryStore = {
+      id: id ? `st_ord_${id}` : `st_ord_${Date.now()}`,
+      linkedOrderStoreId: id || null,
+      name: cleanName,
+      memo: `1번 발주 대시보드 자동 연동 (${op})`,
+    };
+    fState.stores.push(newFactoryStore);
+    safeWriteJson(KEYS.FACTORY, fState);
+    broadcast({ type: "lumie:factory-updated", reason: "store-added", storeName: cleanName });
+    return { created: true, store: newFactoryStore };
+  }
+
+  /**
+   * [자동연동 ①-B] 1번 디자인 추가/색상갱신 → 4번 공장 발주 디자인 자동 추가
+   */
+  function syncDesignToFactory({ id, name, code = "", colors = [], author }) {
+    const cleanName = String(name || "").trim();
+    if (!cleanName) return { created: false };
+
+    const op = normalizeAuthor(author || getActiveAuthor());
+    const fState = ensureFactoryState();
+    const cleanColors = Array.from(
+      new Set((Array.isArray(colors) ? colors : []).map((c) => String(c || "").trim()).filter(Boolean))
+    );
+
+    const existing = findFactoryDesign(fState, id, cleanName);
+    if (existing) {
+      let changed = false;
+      if (id && !existing.linkedGarmentId) {
+        existing.linkedGarmentId = id;
+        changed = true;
+      }
+      if (code && !existing.code) {
+        existing.code = code;
+        changed = true;
+      }
+      if (!Array.isArray(existing.defaultColors)) existing.defaultColors = [];
+      for (const c of cleanColors) {
+        if (!existing.defaultColors.includes(c)) {
+          existing.defaultColors.push(c);
+          changed = true;
+        }
+      }
+      if (changed) {
+        safeWriteJson(KEYS.FACTORY, fState);
+        broadcast({ type: "lumie:factory-updated", reason: "design-updated", designName: cleanName });
+      }
+      return { created: false, design: existing };
+    }
+
+    const newDesign = {
+      id: id ? `design_ord_${id}` : `design_ord_${Date.now()}`,
+      linkedGarmentId: id || null,
+      name: cleanName,
+      code: String(code || "").trim(),
+      defaultColors: cleanColors.length > 0 ? cleanColors : ["블랙", "화이트"],
+    };
+    fState.designs.push(newDesign);
+    safeWriteJson(KEYS.FACTORY, fState);
+
+    logActivity("order", "디자인 추가 → 공장발주 자동연동", `'${cleanName}' 디자인을 4번 공장 발주 대시보드에 자동 등록`, null, op);
+    broadcast({ type: "lumie:factory-updated", reason: "design-added", designName: cleanName });
+    return { created: true, design: newDesign };
+  }
+
+  /**
+   * [자동연동 ②-B] 1번 매장에 발주 등록(색상별 수량 전부) → 4번 공장 발주 주문 자동 추가
+   */
+  function syncOrdersToFactory({ orders, storeName, designId = null, designCode = "", designColors = [], author }) {
+    if (!Array.isArray(orders) || orders.length === 0) return { syncedCount: 0, totalQty: 0 };
+
+    const op = normalizeAuthor(author || getActiveAuthor());
+    const fState = ensureFactoryState();
+    let syncedCount = 0;
+    let totalQty = 0;
+
+    for (const order of orders) {
+      const qty = Math.round(Number(order.quantity || 0));
+      if (qty <= 0) continue;
+
+      // 1) 매장 자동 보장
+      let targetStore = findFactoryStore(fState, order.storeId, storeName);
+      if (!targetStore) {
+        targetStore = {
+          id: order.storeId ? `st_ord_${order.storeId}` : `st_ord_${Date.now()}_${syncedCount}`,
+          linkedOrderStoreId: order.storeId || null,
+          name: String(storeName || "연동 매장").trim(),
+          memo: `1번 발주 대시보드 자동 연동 (${op})`,
+        };
+        fState.stores.push(targetStore);
+      }
+
+      // 2) 디자인 자동 보장 (+ 색상 자동 포함)
+      const gName = String(order.garmentName || "의류 디자인").trim();
+      const colorStr = String(order.color || "기본").trim();
+      let targetDesign = findFactoryDesign(fState, designId, gName);
+      if (!targetDesign) {
+        const initColors = Array.from(
+          new Set([...(Array.isArray(designColors) ? designColors : []), colorStr].filter(Boolean))
+        );
+        targetDesign = {
+          id: designId ? `design_ord_${designId}` : `design_ord_${Date.now()}_${syncedCount}`,
+          linkedGarmentId: designId || null,
+          name: gName,
+          code: String(designCode || "").trim(),
+          defaultColors: initColors.length > 0 ? initColors : ["블랙"],
+        };
+        fState.designs.push(targetDesign);
+      } else {
+        if (!Array.isArray(targetDesign.defaultColors)) targetDesign.defaultColors = [];
+        if (colorStr && !targetDesign.defaultColors.includes(colorStr)) {
+          targetDesign.defaultColors.push(colorStr);
+        }
+      }
+
+      // 3) 동일 발주 ID 중복 방지
+      if (order.id && fState.orders.some((o) => o.linkedOrderId === order.id)) {
+        continue;
+      }
+
+      fState.orders.push({
+        id: `ord_sync_${order.id || Date.now() + "_" + syncedCount}`,
+        linkedOrderId: order.id || null,
+        storeId: targetStore.id,
+        designId: targetDesign.id,
+        orderDate: order.orderDate || getTodayLocal(),
+        color: colorStr,
+        quantity: qty,
+        memo: order.memo || "1번 발주 자동연동",
+        author: op,
+        createdAt: Date.now() + syncedCount,
+      });
+
+      syncedCount += 1;
+      totalQty += qty;
+    }
+
+    if (syncedCount > 0) {
+      safeWriteJson(KEYS.FACTORY, fState);
+      logActivity(
+        "factory",
+        "발주 자동연동 수신",
+        `${storeName || "매장"} · ${orders[0]?.garmentName || ""} ${syncedCount}개 색상 총 ${totalQty.toLocaleString("ko-KR")}장 자동 반영`,
+        null,
+        op
+      );
+      broadcast({
+        type: "lumie:factory-updated",
+        reason: "orders-synced",
+        storeName,
+        syncedCount,
+        totalQty,
+      });
+    }
+
+    return { syncedCount, totalQty };
+  }
+
+  /**
+   * 1번 발주 삭제 시 4번 공장 발주의 연동 주문도 함께 삭제
+   */
+  function removeLinkedOrderFromFactory(orderId, author) {
+    if (!orderId) return false;
+    const fState = safeReadJson(KEYS.FACTORY, null);
+    if (!fState || !Array.isArray(fState.orders)) return false;
+
+    const beforeLen = fState.orders.length;
+    fState.orders = fState.orders.filter((o) => o.linkedOrderId !== orderId);
+    if (fState.orders.length !== beforeLen) {
+      safeWriteJson(KEYS.FACTORY, fState);
+      broadcast({ type: "lumie:factory-updated", reason: "order-deleted" });
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * [자동연동 ①] 1번 발주 대시보드 매장 추가 → 2번 매장별 입출금 + 4번 공장 발주 매장 동시 자동 추가
    */
   function syncStoreFromOrder({ id, name, author }) {
     const cleanName = String(name || "").trim();
@@ -412,6 +762,7 @@
     const op = normalizeAuthor(author || getActiveAuthor());
     const ledger = ensureStoreLedgerState();
     let existing = findLedgerStore(ledger, id, cleanName);
+    let createdInLedger = false;
 
     if (existing) {
       if (id && !existing.linkedOrderStoreId) {
@@ -419,26 +770,39 @@
         ledger.updatedAt = new Date().toISOString();
         safeWriteJson(KEYS.STORE_LEDGER, ledger);
       }
-      return { created: false, store: existing };
+    } else {
+      const newLedgerStore = {
+        id: `st_ord_${id || Date.now()}`,
+        linkedOrderStoreId: id || null,
+        name: cleanName,
+        contact: "",
+        memo: `발주 대시보드에서 자동 추가 (${op})`,
+        createdBy: op,
+        createdAt: Date.now(),
+        records: [],
+      };
+      ledger.stores.push(newLedgerStore);
+      ledger.updatedAt = new Date().toISOString();
+      safeWriteJson(KEYS.STORE_LEDGER, ledger);
+      createdInLedger = true;
+      existing = newLedgerStore;
     }
 
-    const newLedgerStore = {
-      id: `st_ord_${id || Date.now()}`,
-      linkedOrderStoreId: id || null,
-      name: cleanName,
-      contact: "",
-      memo: `발주 대시보드에서 자동 추가 (${op})`,
-      createdBy: op,
-      createdAt: Date.now(),
-      records: [],
-    };
-    ledger.stores.push(newLedgerStore);
-    ledger.updatedAt = new Date().toISOString();
-    safeWriteJson(KEYS.STORE_LEDGER, ledger);
+    // 4번 공장 발주 대시보드에도 매장 자동 추가!
+    const factoryRes = syncStoreToFactory({ id, name: cleanName, author: op });
 
-    logActivity("order", "매장 추가 → 입출금 자동연동", `'${cleanName}' 매장을 발주 대시보드 및 매장별 입출금에 추가`, null, op);
-    broadcast({ type: "lumie:store-ledger-updated", reason: "store-added", storeName: cleanName });
-    return { created: true, store: newLedgerStore };
+    if (createdInLedger || factoryRes.created) {
+      logActivity(
+        "order",
+        "매장 추가 → 입출금·공장발주 자동연동",
+        `'${cleanName}' 매장을 1번 발주 · 2번 입출금 · 4번 공장발주에 자동 추가`,
+        null,
+        op
+      );
+      broadcast({ type: "lumie:store-ledger-updated", reason: "store-added", storeName: cleanName });
+    }
+
+    return { created: createdInLedger || factoryRes.created, store: existing, factoryCreated: factoryRes.created };
   }
 
   /**
@@ -475,7 +839,6 @@
 
       if (!Array.isArray(targetStore.records)) targetStore.records = [];
 
-      // 동일 발주 ID 중복 방지
       if (order.id && targetStore.records.some((r) => r.linkedOrderId === order.id)) {
         continue;
       }
@@ -511,7 +874,7 @@
       safeWriteJson(KEYS.STORE_LEDGER, ledger);
       logActivity(
         "order",
-        "발주 등록 → 출고 자동반영",
+        "발주 등록 → 출고·공장 자동반영",
         `${storeName || "매장"} ${syncedCount}건 발주 (${formatMoney(totalShip)} 출고 자동반영)`,
         totalShip,
         op
@@ -529,40 +892,42 @@
   }
 
   /**
-   * 1번 발주 삭제 시 2번의 연동 출고 내역도 함께 정리
+   * 1번 발주 삭제 시 2번 출고 + 4번 공장발주 연동 내역 동시 정리
    */
   function removeLinkedOrderFromStoreLedger(orderId, author) {
     if (!orderId) return false;
     const ledger = safeReadJson(KEYS.STORE_LEDGER, null);
-    if (!ledger || !Array.isArray(ledger.stores)) return false;
-
     let removed = false;
     let removedStoreName = "";
     let removedShip = 0;
 
-    for (const st of ledger.stores) {
-      if (!Array.isArray(st.records)) continue;
-      const idx = st.records.findIndex((r) => r.linkedOrderId === orderId);
-      if (idx !== -1) {
-        removedShip = Number(st.records[idx].ship || 0);
-        removedStoreName = st.name;
-        st.records.splice(idx, 1);
-        removed = true;
+    if (ledger && Array.isArray(ledger.stores)) {
+      for (const st of ledger.stores) {
+        if (!Array.isArray(st.records)) continue;
+        const idx = st.records.findIndex((r) => r.linkedOrderId === orderId);
+        if (idx !== -1) {
+          removedShip = Number(st.records[idx].ship || 0);
+          removedStoreName = st.name;
+          st.records.splice(idx, 1);
+          removed = true;
+        }
+      }
+      if (removed) {
+        ledger.updatedAt = new Date().toISOString();
+        safeWriteJson(KEYS.STORE_LEDGER, ledger);
+        logActivity(
+          "order",
+          "발주 삭제 → 출고·공장 연동취소",
+          `${removedStoreName} 발주 연동 출고 ${formatMoney(removedShip)} 취소`,
+          -removedShip,
+          author || getActiveAuthor()
+        );
+        broadcast({ type: "lumie:store-ledger-updated", reason: "order-deleted" });
       }
     }
 
-    if (removed) {
-      ledger.updatedAt = new Date().toISOString();
-      safeWriteJson(KEYS.STORE_LEDGER, ledger);
-      logActivity(
-        "order",
-        "발주 삭제 → 출고 연동취소",
-        `${removedStoreName} 발주 연동 출고 ${formatMoney(removedShip)} 취소`,
-        -removedShip,
-        author || getActiveAuthor()
-      );
-      broadcast({ type: "lumie:store-ledger-updated", reason: "order-deleted" });
-    }
+    // 4번 공장 발주 연동 주문도 함께 제거
+    removeLinkedOrderFromFactory(orderId, author);
     return removed;
   }
 
@@ -584,7 +949,6 @@
     }
     if (!Array.isArray(pState.reserveDeposits)) pState.reserveDeposits = [];
 
-    // 2번 매장별 입출금의 모든 입금(pay != 0) 내역을 날짜별(YYYY-MM-DD)로 집계
     const byDate = new Map();
     if (ledger && Array.isArray(ledger.stores)) {
       for (const store of ledger.stores) {
@@ -623,7 +987,7 @@
         ([storeName, amount]) => `${storeName} ${formatMoney(amount)}`
       );
       const authorsStr =
-        bucket.authors.size > 0 ? Array.from(bucket.authors).join(", ") : getActiveAuthor();
+        bucket.authors.size > 0 ? Array.from(bucket.authors).join(", ") : ADMIN_AUTHORS[0];
 
       autoDeposits.push({
         id: `auto_store_pay_${date}`,
@@ -639,7 +1003,6 @@
       });
     }
 
-    // 기존 수동 유보금 입금 내역은 그대로 보존하고, 자동연동 항목만 최신 날짜별 집계로 교체
     const manualDeposits = pState.reserveDeposits.filter(
       (d) => !d.autoSynced && !String(d.id || "").startsWith("auto_store_pay_")
     );
@@ -673,6 +1036,7 @@
     const orderList = safeReadJson(KEYS.ORDER_LIST, []);
     const ledger = safeReadJson(KEYS.STORE_LEDGER, null);
     const partnership = safeReadJson(KEYS.PARTNERSHIP, null);
+    const factory = safeReadJson(KEYS.FACTORY, null);
 
     const orderStoreCount = Array.isArray(orderStores) ? orderStores.length : 0;
     const totalOrderAmount = Array.isArray(orderList)
@@ -711,6 +1075,19 @@
       remainingReserve = base + totalReserveDeposits - totalExpenses - totalDividends;
     }
 
+    let factoryDesignCount = 0;
+    let factoryTotalOrdered = 0;
+    let factorySavedWork = 0;
+    if (factory && typeof factory === "object") {
+      factoryDesignCount = Array.isArray(factory.designs) ? factory.designs.length : 0;
+      factoryTotalOrdered = Array.isArray(factory.orders)
+        ? factory.orders.reduce((s, o) => s + Math.max(0, Number(o.quantity || 0)), 0)
+        : 0;
+      factorySavedWork = Array.isArray(factory.dailyWorkLogs)
+        ? factory.dailyWorkLogs.reduce((s, l) => s + Math.max(0, Number(l.quantity || 0)), 0)
+        : 0;
+    }
+
     return {
       orderStoreCount,
       orderCount: Array.isArray(orderList) ? orderList.length : 0,
@@ -721,17 +1098,20 @@
       totalUnpaid: totalShip - totalPay,
       totalReserveDeposits,
       remainingReserve,
+      factoryDesignCount,
+      factoryTotalOrdered,
+      factorySavedWork,
+      factoryRemainQty: Math.max(0, factoryTotalOrdered - factorySavedWork),
       activityCount: getActivityLog().length,
     };
   }
 
-  // 포털 내 iframe 간 메시지 중계 (최상위 윈도우에서만 실행)
+  // 포털 내 iframe 간 메시지 중계
   if (global === global.top) {
     global.addEventListener("message", (event) => {
       const data = event.data;
       if (!data || !data._lumie) return;
 
-      // 다른 iframe들에도 전파
       const frames = global.document ? global.document.querySelectorAll("iframe") : [];
       frames.forEach((f) => {
         try {
@@ -741,7 +1121,6 @@
         } catch {}
       });
 
-      // 최상위 윈도우 리스너에도 전달
       try {
         global.dispatchEvent(new CustomEvent("lumie:event", { detail: data }));
       } catch {}
@@ -749,11 +1128,15 @@
   }
 
   global.LumieBridge = {
+    FACTORY_VIEWER,
+    ADMIN_AUTHORS,
     AUTHORS,
     DEFAULT_PIN,
     KEYS,
     MODULE_META,
     normalizeAuthor,
+    isFactoryViewer,
+    canAccessModule,
     isValidPin,
     hashPin,
     getPins,
@@ -770,9 +1153,14 @@
     requestOpenModule,
     requestSwitchAuthor,
     ensureStoreLedgerState,
+    ensureFactoryState,
     syncStoreFromOrder,
+    syncStoreToFactory,
+    syncDesignToFactory,
     syncOrdersToStoreLedger,
+    syncOrdersToFactory,
     removeLinkedOrderFromStoreLedger,
+    removeLinkedOrderFromFactory,
     syncStorePaymentsToPartnership,
     getPortalSummary,
     formatMoney,

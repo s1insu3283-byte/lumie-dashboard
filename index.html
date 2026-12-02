@@ -10,7 +10,7 @@
 </head>
 <body>
   <!-- =========================================================
-       1. 맨 첫장: LUMIE 통합 메인 랜딩 대시보드
+       1. 맨 첫장: LUMIE 통합 메인 랜딩 대시보드 (6개 통합 모듈)
        ========================================================= -->
   <div id="portalHome" class="portal-home">
     <!-- 상단 미니 유틸 바 -->
@@ -24,10 +24,10 @@
           <span class="author-chip-dot"></span>
           <span id="homeAuthorLabel">작업자 미인증 (로그인 필요)</span>
         </div>
-        <button type="button" id="homeActivityBtn" class="soft-btn" title="전체 작업 이력 보기">
+        <button type="button" id="homeActivityBtn" class="soft-btn admin-only-el" title="전체 작업 이력 보기">
           📋 작업이력 <span id="homeActivityCount" class="count-pill">0</span>
         </button>
-        <button type="button" id="homePinChangeBtn" class="soft-btn" title="작업자 4자리 비밀번호 변경">
+        <button type="button" id="homePinChangeBtn" class="soft-btn admin-only-el" title="작업자 4자리 비밀번호 변경">
           🔑 비번변경
         </button>
         <button type="button" id="homeLockBtn" class="soft-btn soft-btn-danger" hidden title="작업자 화면 잠금">
@@ -42,26 +42,26 @@
         <div class="logo-medallion">
           <img src="assets/lumie-logo.jpg" alt="LUMIE 로고" class="logo-img" />
         </div>
-        <p class="hero-tagline">발주 · 매장 입출금 · 동업 자금 · 사업전략 · 수출 체크리스트를 하나로</p>
+        <p class="hero-tagline" id="homeHeroTagline">발주 · 매장 입출금 · 자금관리 · 공장 발주 · 사업전략 · 수출 체크리스트를 하나로</p>
 
-        <!-- 실시간 자동연동 흐름 배지 -->
-        <div class="sync-flow-bar" aria-label="데이터 자동 연동 구조">
-          <span class="flow-step"><strong>① 발주</strong> 매장·발주 등록</span>
+        <!-- 실시간 자동연동 흐름 배지 (공장 열람전용 로그인 시 숨김) -->
+        <div class="sync-flow-bar admin-only-el" id="homeSyncFlowBar" aria-label="데이터 자동 연동 구조">
+          <span class="flow-step"><strong>① 발주</strong> 매장·디자인·수량 등록</span>
           <span class="flow-arrow">→</span>
-          <span class="flow-step"><strong>② 입출금</strong> 매장·출고 자동반영</span>
+          <span class="flow-step"><strong>② 입출금</strong> 매장·출고 + <strong>④ 공장 발주</strong> 자동반영</span>
           <span class="flow-arrow">→</span>
           <span class="flow-step"><strong>③ 자금관리</strong> 날짜별 유보금 자동입금</span>
         </div>
       </section>
 
-      <!-- 5가지 대형 메뉴 버튼 (사진의 크림·모카·피치 감성과 조화) -->
+      <!-- 6가지 대형 메뉴 버튼 (상단 1~3 / 하단 4~6 대칭 그리드) -->
       <section class="menu-section" aria-label="통합 대시보드 메뉴">
-        <!-- 상단 핵심 운영 3개 (1~3번) -->
-        <div class="menu-grid menu-grid-top">
+        <!-- 상단 1~3번 -->
+        <div class="menu-grid menu-grid-3" id="homeMenuGridTop">
           <button type="button" class="menu-card card-order" data-module="order">
             <div class="card-top">
               <span class="card-num">01</span>
-              <span class="card-badge" id="badge-order">실시간 연동</span>
+              <span class="card-badge" id="badge-order">입출금·공장 연동</span>
             </div>
             <div class="card-icon-wrap">
               <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
@@ -73,7 +73,7 @@
             </div>
             <div class="card-body">
               <h2 class="card-title">1. 발주 대시보드</h2>
-              <p class="card-desc">의류 원가·마진 계산, 매장 추가 및 발주 등록 시 2번 입출금에 자동 반영</p>
+              <p class="card-desc">의류 원가·마진 계산, 매장·디자인·발주 등록 시 2번 입출금과 4번 공장 발주에 자동 반영</p>
             </div>
             <div class="card-footer">
               <span class="card-stat" id="stat-order">매장 0개 · 발주 0건</span>
@@ -95,7 +95,7 @@
             </div>
             <div class="card-body">
               <h2 class="card-title">2. 매장별 입출금</h2>
-              <p class="card-desc">매장별 출고·입금·미수금 관리 · 입금액은 3번 자금관리 유보금에 자동 반영</p>
+              <p class="card-desc">매장별 출고·입금·미수금 관리 · 입금액은 3번 자금관리 유보금에 날짜별로 자동 반영</p>
             </div>
             <div class="card-footer">
               <span class="card-stat" id="stat-ledger">매장 0개 · 미수금 0원</span>
@@ -126,64 +126,82 @@
           </button>
         </div>
 
-        <!-- 하단 전략·수출 2개 (4~5번) -->
-        <div class="menu-grid menu-grid-bottom">
-          <button type="button" class="menu-card card-wide card-strategy" data-module="strategy">
-            <div class="card-wide-left">
-              <div class="card-icon-wrap">
-                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M8 36V12a3 3 0 0 1 3-3h26a3 3 0 0 1 3 3v24" />
-                  <path d="M5 36h38" />
-                  <path d="M14 28l7-7 6 5 8-10" />
-                  <path d="M30 16h5v5" />
-                </svg>
-              </div>
+        <!-- 하단 4~6번 -->
+        <div class="menu-grid menu-grid-3" id="homeMenuGridBottom">
+          <button type="button" class="menu-card card-factory" data-module="factory">
+            <div class="card-top">
+              <span class="card-num">04</span>
+              <span class="card-badge" id="badge-factory">공장 작업지시</span>
             </div>
-            <div class="card-wide-content">
-              <div class="card-top">
-                <span class="card-num">04</span>
-                <span class="card-badge">33 Slides 전략</span>
-              </div>
-              <h2 class="card-title">4. 사업전략 보고서</h2>
-              <p class="card-desc">대만·홍콩 수출 혁신 전략, 시장 분석, 손익·예산 시뮬레이터 프레젠테이션</p>
-              <div class="card-footer">
-                <span class="card-stat">대만·홍콩 수출 마스터플랜</span>
-                <span class="card-cta" data-cta>들어가기 →</span>
-              </div>
+            <div class="card-icon-wrap">
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 40V22l12-6v6l12-6v6l12-6v24H6z" />
+                <path d="M14 40v-8h6v8M28 40v-8h6v8" />
+                <path d="M10 14V8h5v4" />
+              </svg>
+            </div>
+            <div class="card-body">
+              <h2 class="card-title">4. 공장 발주 대시보드</h2>
+              <p class="card-desc" id="desc-factory">1번 발주 매장·디자인·색상별 수량 자동 연동, 선착순 작업 체크 및 일별 공장 발주서 관리</p>
+            </div>
+            <div class="card-footer">
+              <span class="card-stat" id="stat-factory">디자인 0개 · 작업지시 0장</span>
+              <span class="card-cta" data-cta>들어가기 →</span>
             </div>
           </button>
 
-          <button type="button" class="menu-card card-wide card-checklist" data-module="checklist">
-            <div class="card-wide-left">
-              <div class="card-icon-wrap">
-                <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="10" y="7" width="28" height="34" rx="4" />
-                  <path d="M18 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" />
-                  <path d="M16 18l3 3 5-6" />
-                  <path d="M27 18h6" />
-                  <path d="M16 29l3 3 5-6" />
-                  <path d="M27 29h6" />
-                </svg>
-              </div>
+          <button type="button" class="menu-card card-strategy" data-module="strategy">
+            <div class="card-top">
+              <span class="card-num">05</span>
+              <span class="card-badge">33 Slides 전략</span>
             </div>
-            <div class="card-wide-content">
-              <div class="card-top">
-                <span class="card-num">05</span>
-                <span class="card-badge">소싱·수출 실무</span>
-              </div>
-              <h2 class="card-title">5. 수출 체크리스트</h2>
+            <div class="card-icon-wrap">
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M8 36V12a3 3 0 0 1 3-3h26a3 3 0 0 1 3 3v24" />
+                <path d="M5 36h38" />
+                <path d="M14 28l7-7 6 5 8-10" />
+                <path d="M30 16h5v5" />
+              </svg>
+            </div>
+            <div class="card-body">
+              <h2 class="card-title">5. 사업전략 보고서</h2>
+              <p class="card-desc">대만·홍콩 수출 혁신 전략, 시장 분석, 손익·예산 시뮬레이터 프레젠테이션</p>
+            </div>
+            <div class="card-footer">
+              <span class="card-stat">대만·홍콩 수출 마스터플랜</span>
+              <span class="card-cta" data-cta>들어가기 →</span>
+            </div>
+          </button>
+
+          <button type="button" class="menu-card card-checklist" data-module="checklist">
+            <div class="card-top">
+              <span class="card-num">06</span>
+              <span class="card-badge">소싱·수출 실무</span>
+            </div>
+            <div class="card-icon-wrap">
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="10" y="7" width="28" height="34" rx="4" />
+                <path d="M18 7V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" />
+                <path d="M16 18l3 3 5-6" />
+                <path d="M27 18h6" />
+                <path d="M16 29l3 3 5-6" />
+                <path d="M27 29h6" />
+              </svg>
+            </div>
+            <div class="card-body">
+              <h2 class="card-title">6. 수출 체크리스트</h2>
               <p class="card-desc">중국 의류 소싱 점검, 실시간 환율·마진 계산기 및 공장·거래처 CRM 관리</p>
-              <div class="card-footer">
-                <span class="card-stat">작업자별 체크·거래처 기록</span>
-                <span class="card-cta" data-cta>들어가기 →</span>
-              </div>
+            </div>
+            <div class="card-footer">
+              <span class="card-stat">작업자별 체크·거래처 기록</span>
+              <span class="card-cta" data-cta>들어가기 →</span>
             </div>
           </button>
         </div>
       </section>
 
       <footer class="home-footer">
-        <p>LUMIE 통합 관리 시스템 · 신인수 · 김문철 · 김은순 · 모든 작업 내역에 로그인 작업자 이름이 자동 표시됩니다.</p>
+        <p>LUMIE 통합 관리 시스템 · 신인수 · 김문철 · 김은순 · 공장(열람전용) · 모든 작업 내역에 작업자 이름이 자동 표시됩니다.</p>
       </footer>
     </main>
   </div>
@@ -203,8 +221,9 @@
           <button type="button" class="ws-tab" data-nav="order"><span class="tab-num">1</span> 발주</button>
           <button type="button" class="ws-tab" data-nav="store-ledger"><span class="tab-num">2</span> 매장 입출금</button>
           <button type="button" class="ws-tab" data-nav="partnership"><span class="tab-num">3</span> 자금관리</button>
-          <button type="button" class="ws-tab" data-nav="strategy"><span class="tab-num">4</span> 사업전략</button>
-          <button type="button" class="ws-tab" data-nav="checklist"><span class="tab-num">5</span> 수출 체크</button>
+          <button type="button" class="ws-tab" data-nav="factory"><span class="tab-num">4</span> 공장 발주</button>
+          <button type="button" class="ws-tab" data-nav="strategy"><span class="tab-num">5</span> 사업전략</button>
+          <button type="button" class="ws-tab" data-nav="checklist"><span class="tab-num">6</span> 수출 체크</button>
         </nav>
       </div>
 
@@ -214,10 +233,10 @@
           <span class="ws-author-text">작업자: <strong id="wsAuthorName">신인수</strong></span>
           <span class="ws-switch-tag">전환</span>
         </button>
-        <button type="button" id="wsActivityBtn" class="ws-icon-btn" title="통합 작업 이력">
+        <button type="button" id="wsActivityBtn" class="ws-icon-btn admin-only-el" title="통합 작업 이력">
           📋 <span class="hide-sm">이력</span>
         </button>
-        <button type="button" id="wsPinChangeBtn" class="ws-icon-btn" title="비밀번호 변경">
+        <button type="button" id="wsPinChangeBtn" class="ws-icon-btn admin-only-el" title="비밀번호 변경">
           🔑 <span class="hide-sm">비번</span>
         </button>
         <button type="button" id="wsLockBtn" class="ws-icon-btn ws-lock-btn" title="작업자 잠금 및 홈으로">
@@ -226,13 +245,11 @@
       </div>
     </header>
 
-    <div id="iframeHost" class="ws-iframe-host">
-      <!-- 각 모듈 iframe은 최초 열람 시 생성되어 전환 시 상태를 유지합니다 -->
-    </div>
+    <div id="iframeHost" class="ws-iframe-host"></div>
   </div>
 
   <!-- =========================================================
-       3. 통합 작업자 비밀번호(PIN) 로그인 모달 (메인 1~5 진입 시)
+       3. 통합 작업자 비밀번호(PIN) 로그인 모달 (작업자 4명: 관리자 3명 + 공장 열람전용 1명)
        ========================================================= -->
   <div id="pinLoginModal" class="lumie-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pinLoginTitle" hidden>
     <div class="lumie-modal lumie-modal-pin">
@@ -245,10 +262,10 @@
       </div>
 
       <p class="modal-desc" id="pinLoginDesc">
-        본인 이름을 선택하고 4자리 비밀번호를 입력하면, 1~5번 모든 작업에 작업자 이름이 자동 표시됩니다.
+        본인 이름을 선택하고 4자리 비밀번호를 입력해 주세요. (공장 계정은 4번 공장 발주 작업내역 열람 전용입니다)
       </p>
 
-      <div class="pin-author-grid" id="pinAuthorGrid">
+      <div class="pin-author-grid pin-author-grid-4" id="pinAuthorGrid">
         <button type="button" class="pin-author-btn active" data-pin-author="신인수">
           <span class="pin-avatar">신</span>
           <span>신인수</span>
@@ -260,6 +277,11 @@
         <button type="button" class="pin-author-btn" data-pin-author="김은순">
           <span class="pin-avatar">은</span>
           <span>김은순</span>
+        </button>
+        <button type="button" class="pin-author-btn pin-author-factory" data-pin-author="공장">
+          <span class="pin-avatar">🏭</span>
+          <span>공장</span>
+          <span class="pin-role-tag">열람전용</span>
         </button>
       </div>
 
@@ -299,7 +321,7 @@
           <button type="button" class="key-btn key-muted" data-key="back">⌫</button>
         </div>
 
-        <p class="pin-hint">초기 비밀번호는 모두 <strong>0000</strong>입니다. 상단 <strong>비번변경</strong>에서 작업자별로 변경할 수 있습니다.</p>
+        <p class="pin-hint">초기 비밀번호는 모두 <strong>0000</strong>입니다. 관리자는 상단 <strong>비번변경</strong>에서 작업자별(공장 포함) 비밀번호를 변경할 수 있습니다.</p>
 
         <div class="modal-actions">
           <button type="button" class="btn-secondary" id="pinLoginCancelBtn">취소</button>
@@ -321,7 +343,7 @@
         </div>
         <button type="button" class="modal-close" data-close-modal="pinChangeModal" aria-label="닫기">✕</button>
       </div>
-      <p class="modal-desc">작업자별로 4자리 숫자 비밀번호를 따로 설정할 수 있습니다. (초기 비밀번호: 0000)</p>
+      <p class="modal-desc">작업자별(공장 열람 계정 포함)로 4자리 숫자 비밀번호를 따로 설정할 수 있습니다. (초기 비밀번호: 0000)</p>
 
       <form id="pinChangeForm" class="modal-form">
         <div class="field">
@@ -330,6 +352,7 @@
             <option value="신인수">신인수</option>
             <option value="김문철">김문철</option>
             <option value="김은순">김은순</option>
+            <option value="공장">공장 (열람전용)</option>
           </select>
         </div>
         <div class="field">
@@ -363,7 +386,7 @@
       <div class="modal-header">
         <div>
           <span class="modal-eyebrow">ALL MODULES AUDIT LOG</span>
-          <h3 id="activityModalTitle">통합 작업자 활동 이력 (1~5번 전체)</h3>
+          <h3 id="activityModalTitle">통합 작업자 활동 이력 (1~6번 전체)</h3>
         </div>
         <button type="button" class="modal-close" data-close-modal="activityModal" aria-label="닫기">✕</button>
       </div>
@@ -374,14 +397,16 @@
           <option value="신인수">신인수</option>
           <option value="김문철">김문철</option>
           <option value="김은순">김은순</option>
+          <option value="공장">공장 (열람전용)</option>
         </select>
         <select id="activityFilterModule">
           <option value="ALL">전체 대시보드</option>
           <option value="order">1. 발주 대시보드</option>
           <option value="store-ledger">2. 매장별 입출금</option>
           <option value="partnership">3. 자금관리</option>
-          <option value="strategy">4. 사업전략 보고서</option>
-          <option value="checklist">5. 수출 체크리스트</option>
+          <option value="factory">4. 공장 발주 대시보드</option>
+          <option value="strategy">5. 사업전략 보고서</option>
+          <option value="checklist">6. 수출 체크리스트</option>
           <option value="portal">통합 메인</option>
         </select>
         <span id="activityCountSummary" class="activity-summary-text">총 0건</span>

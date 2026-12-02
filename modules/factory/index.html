@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LUMIE 공장 발주 대시보드</title>
+  <link rel="icon" href="assets/lumie-logo.jpg" />
+  <link rel="apple-touch-icon" href="assets/lumie-logo.jpg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 모바일 사이드바 오버레이 -->
+  <div id="sidebarOverlay" class="sidebar-overlay" aria-hidden="true"></div>
+
+  <!-- =========================================================
+       좌측 고정 매장 사이드바 (LUMIE 통합 대시보드 동일 스타일)
+       ========================================================= -->
+  <aside id="sidebar" class="sidebar" aria-label="매장 목록 및 탐색">
+    <div class="sidebar-header">
+      <div class="brand-row">
+        <div class="brand-id">
+          <div class="brand-logo-box">
+            <img src="assets/lumie-logo.jpg" alt="LUMIE" />
+          </div>
+          <div class="brand-text">
+            <div class="brand-title">공장 발주 대시보드</div>
+            <div class="brand-sub">신인수 · 김문철 · 김은순</div>
+          </div>
+        </div>
+        <div class="brand-actions">
+          <button id="themeToggleBtn" class="icon-btn" type="button" title="다크/라이트 모드 전환" aria-label="테마 전환">
+            <span id="themeIcon">🌙</span>
+          </button>
+          <button id="closeSidebarBtn" class="icon-btn mobile-only" type="button" title="메뉴 닫기" aria-label="메뉴 닫기">✕</button>
+        </div>
+      </div>
+
+      <!-- 통합 로그인 작업자 표시 (비밀번호는 메인 대시보드에서 관리) -->
+      <div class="author-panel">
+        <div class="author-panel-top">
+          <span class="author-label">현재 로그인 작업자</span>
+          <button type="button" class="btn btn-xs btn-soft" data-action="request-portal-switch" style="padding:2px 8px;font-size:11px;">작업자 전환</button>
+        </div>
+        <div id="unifiedAuthorBadge" style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:8px;background:var(--surface-subtle,#f8fafc);border:1px solid var(--border,#e5e7eb);font-size:13px;font-weight:700;">
+          <span>👤 <strong id="unifiedAuthorName">신인수</strong></span>
+          <span id="authorSyncPill" class="author-pill-local">통합 인증됨</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 상단 네비게이션 버튼 -->
+    <div class="sidebar-nav-top">
+      <button id="designViewBtn" class="btn home-btn active" type="button" data-action="view-design-board">
+        <span>🏭 디자인별 공장 발주</span>
+        <span class="nav-pill" id="navTotalRemainPill">미작업 0</span>
+      </button>
+      <div class="nav-btn-row">
+        <button id="openAddOrderBtn" class="btn btn-primary" type="button" data-action="open-order-modal">
+          + 주문 추가
+        </button>
+        <button id="openAddStoreBtn" class="btn btn-soft" type="button" data-action="open-store-modal">
+          + 매장 추가
+        </button>
+      </div>
+    </div>
+
+    <!-- 매장 검색 / 필터 / 정렬 -->
+    <div class="sidebar-controls">
+      <div class="search-wrap">
+        <input
+          type="text"
+          id="storeSearch"
+          class="search-input"
+          placeholder="매장명 검색..."
+          autocomplete="off"
+        />
+        <button id="clearSearchBtn" class="search-clear" type="button" title="검색어 지우기" hidden>✕</button>
+      </div>
+
+      <div class="control-row">
+        <label class="checkbox-pill">
+          <input type="checkbox" id="onlyPendingToggle" />
+          <span>미작업 매장만</span>
+        </label>
+        <select id="sortModeSelect" class="sort-select" aria-label="매장 정렬 기준">
+          <option value="ko-first">가나다 → ABC</option>
+          <option value="en-first">ABC → 가나다</option>
+          <option value="pending-desc">미작업 많은순</option>
+          <option value="qty-desc">주문량 많은순</option>
+        </select>
+      </div>
+
+      <div class="store-count-row">
+        <span class="sort-label" id="storeCountLabel">전체 0개 매장</span>
+        <span class="sync-badge" title="1번 발주 대시보드와 자동 연동됩니다">
+          <span class="sync-dot"></span>
+          <span>1번 발주 연동</span>
+        </span>
+      </div>
+    </div>
+
+    <!-- 세로 일직선 매장 목록 (클릭 시 해당 매장 주문 전체 보기) -->
+    <div id="sidebarStoreList" class="store-list" role="list"></div>
+
+    <!-- 하단 3등분 푸터 액션 (store-ledger 동일) -->
+    <div class="sidebar-footer">
+      <button class="btn btn-sm" type="button" data-action="export-backup" title="JSON 파일로 백업">백업</button>
+      <button class="btn btn-sm" type="button" data-action="trigger-import" title="JSON 백업 불러오기">복원</button>
+      <button class="btn btn-sm" type="button" data-action="export-csv" title="엑셀(CSV) 내보내기">엑셀</button>
+      <input type="file" id="importFile" accept=".json" hidden />
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       우측 메인 워크스페이스
+       ========================================================= -->
+  <div class="main-wrapper">
+    <!-- 모바일 상단 헤더 바 -->
+    <header class="mobile-topbar">
+      <button id="openSidebarBtn" class="icon-btn factory-admin-only" type="button" aria-label="매장 목록 열기">☰</button>
+      <div class="mobile-title" id="mobileTopTitle">공장 발주 대시보드</div>
+      <button class="btn btn-sm btn-print-top factory-admin-only" type="button" data-action="open-print-modal">🖨️ 프린트</button>
+    </header>
+
+    <!-- ★ 맨 상단: 디자인별 목록 바 + 맨 오른쪽 프린트 버튼 -->
+    <section class="top-design-bar" aria-label="디자인 목록">
+      <div class="top-design-bar-header">
+        <div class="top-design-title-wrap">
+          <span class="top-design-eyebrow">DESIGN LIST</span>
+          <h1 class="top-design-title" id="topDesignBarTitle">디자인별 공장 발주</h1>
+          <span class="top-design-hint" id="topDesignBarHint">상단 디자인 선택 → 중간 매장별 발주 확인 → 하단 작업 수량 입력 후 큰 저장 버튼</span>
+        </div>
+        <div class="top-design-actions">
+          <div class="design-search-wrap">
+            <input
+              type="text"
+              id="designSearchInput"
+              class="design-search-input"
+              placeholder="디자인 검색..."
+              autocomplete="off"
+            />
+          </div>
+          <button type="button" class="btn btn-sm btn-soft factory-admin-only" data-action="open-design-modal">
+            + 디자인 추가
+          </button>
+          <button type="button" class="btn btn-sm btn-soft factory-admin-only" data-action="open-history-modal" title="공장 작업 지시 이력 보기">
+            📋 이력 <span class="mini-count" id="historyCountBadge">0</span>
+          </button>
+          <!-- ★ 맨 상단 오른쪽: 매일매일 공장 발주용 프린트 버튼 -->
+          <button type="button" class="btn btn-sm btn-print-top factory-admin-only" data-action="open-print-modal" title="매일 공장 발주서 프린트">
+            🖨️ 공장 발주서 프린트
+          </button>
+        </div>
+      </div>
+
+      <!-- 가로 디자인 카드 리스트 -->
+      <div id="designStripList" class="design-strip-list" role="tablist" aria-label="등록된 디자인 목록"></div>
+    </section>
+
+    <!-- 메인 스크롤 콘텐츠 (일별 공장 작업 수량 바 + 선택 디자인/매장 본문) -->
+    <main class="main" id="mainContent"></main>
+  </div>
+
+  <!-- =========================================================
+       인쇄 전용 A4 공장 발주서 영역 (화면에서는 숨김, 프린트 시 출력)
+       ========================================================= -->
+  <section id="printSheet" class="print-sheet" aria-hidden="true"></section>
+
+  <!-- =========================================================
+       모달들
+       ========================================================= -->
+
+  <!-- ★ 0. 공통 재확인 모달 (작업 저장 / 수정 / 삭제 전 반드시 한 번 더 확인) -->
+  <div id="confirmModal" class="modal-backdrop modal-confirm-layer" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h3 id="confirmModalTitle">내용을 다시 한 번 확인해 주세요</h3>
+        <button type="button" class="icon-btn" id="confirmCloseBtn" aria-label="닫기">✕</button>
+      </div>
+      <p class="modal-desc" id="confirmModalMessage"></p>
+      <div class="confirm-summary" id="confirmSummaryBox"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="confirmCancelBtn">취소 (다시 확인)</button>
+        <button type="button" class="btn btn-primary" id="confirmOkBtn">확인하고 진행</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. 매장 추가 / 수정 모달 -->
+  <div id="storeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="storeModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="storeModalTitle">새 매장 추가</h3>
+        <button type="button" class="icon-btn" data-close-modal="storeModal" aria-label="닫기">✕</button>
+      </div>
+      <form id="storeForm">
+        <input type="hidden" id="editStoreId" />
+        <div class="field">
+          <label for="storeNameInput">매장명 <span class="req">*</span></label>
+          <input type="text" id="storeNameInput" placeholder="예: 홍콩 침사추이점, 대만 신이점" required />
+        </div>
+        <div class="field">
+          <label for="storeMemoInput">비고 / 메모 (선택)</label>
+          <input type="text" id="storeMemoInput" placeholder="예: 화/금 정기 출고, VIP 거래처" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-close-modal="storeModal">취소</button>
+          <button type="submit" class="btn btn-primary" id="storeFormSubmitBtn">추가</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. 디자인 추가 모달 -->
+  <div id="designModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="designModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="designModalTitle">새 디자인 추가</h3>
+        <button type="button" class="icon-btn" data-close-modal="designModal" aria-label="닫기">✕</button>
+      </div>
+      <form id="designForm">
+        <div class="field">
+          <label for="designNameInput">디자인명 (의류 품목명) <span class="req">*</span></label>
+          <input type="text" id="designNameInput" placeholder="예: 20수 싱글 오버핏 반팔 티셔츠" required />
+        </div>
+        <div class="field">
+          <label for="designCodeInput">스타일 번호 / 품번 (선택)</label>
+          <input type="text" id="designCodeInput" placeholder="예: TS-2026-01" />
+        </div>
+        <div class="field">
+          <label for="designColorsInput">기본 색상 목록 (쉼표로 구분, 선택)</label>
+          <input type="text" id="designColorsInput" placeholder="예: 블랙, 화이트, 그레이, 베이지" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-close-modal="designModal">취소</button>
+          <button type="submit" class="btn btn-primary">디자인 등록</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. 매장 발주 주문 등록 / 수정 모달 -->
+  <div id="orderModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="orderModalTitle">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h3 id="orderModalTitle">매장 발주 주문 추가</h3>
+        <button type="button" class="icon-btn" data-close-modal="orderModal" aria-label="닫기">✕</button>
+      </div>
+      <form id="orderForm">
+        <input type="hidden" id="editOrderId" />
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="orderStoreSelect">발주한 매장 <span class="req">*</span></label>
+            <select id="orderStoreSelect" required></select>
+          </div>
+          <div class="field">
+            <label for="orderDateInput">주문 날짜 <span class="req">*</span></label>
+            <input type="date" id="orderDateInput" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="orderDesignSelect">디자인 <span class="req">*</span></label>
+          <select id="orderDesignSelect" required></select>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="orderColorInput">주문 색상 <span class="req">*</span></label>
+            <input type="text" id="orderColorInput" list="orderColorDatalist" placeholder="예: 블랙, 화이트, 카키" required />
+            <datalist id="orderColorDatalist"></datalist>
+          </div>
+          <div class="field">
+            <label for="orderQtyInput">주문 수량 (장) <span class="req">*</span></label>
+            <input type="number" id="orderQtyInput" min="1" step="1" value="30" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="orderMemoInput">비고 / 메모 (선택)</label>
+          <input type="text" id="orderMemoInput" placeholder="예: 초도 발주, 리오더, 급행 요청" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-close-modal="orderModal">취소</button>
+          <button type="submit" class="btn btn-primary" id="orderFormSubmitBtn">주문 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ★ 4. 저장된 일별 공장 작업 수정 모달 -->
+  <div id="editDailyWorkModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editDailyWorkTitle">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h3 id="editDailyWorkTitle">✏️ 저장된 공장 작업 내역 수정</h3>
+        <button type="button" class="icon-btn" data-close-modal="editDailyWorkModal" aria-label="닫기">✕</button>
+      </div>
+      <form id="editDailyWorkForm">
+        <input type="hidden" id="editDailyWorkId" />
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="editDailyWorkDate">작업 날짜 <span class="req">*</span></label>
+            <input type="date" id="editDailyWorkDate" required />
+          </div>
+          <div class="field">
+            <label for="editDailyWorkQty">작업 지시 수량 (장) <span class="req">*</span></label>
+            <input type="number" id="editDailyWorkQty" min="1" step="1" required />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="editDailyWorkDesign">디자인</label>
+            <input type="text" id="editDailyWorkDesign" readonly style="background:var(--surface-subtle);color:var(--text-muted);" />
+          </div>
+          <div class="field">
+            <label for="editDailyWorkColor">색상</label>
+            <input type="text" id="editDailyWorkColor" readonly style="background:var(--surface-subtle);color:var(--text-muted);" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="editDailyWorkMemo">작업 비고 / 메모 (선택)</label>
+          <input type="text" id="editDailyWorkMemo" placeholder="예: 1차 급행, 원단 입고 확인" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn" data-close-modal="editDailyWorkModal">취소</button>
+          <button type="submit" class="btn btn-primary">수정 내용 확인 후 저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ★ 5. 매일매일 공장 발주서 프린트 설정 모달 -->
+  <div id="printModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="printModalTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="printModalTitle">🖨️ 공장 발주서 프린트</h3>
+        <button type="button" class="icon-btn" data-close-modal="printModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="modal-desc">
+        매일 공장에 전달할 <strong>일별 공장 작업 지시서</strong>를 날짜별로 깔끔하게 A4 용지에 출력하거나, 현재 보고 있는 디자인 전체 현황을 인쇄할 수 있습니다.
+      </p>
+
+      <div class="print-mode-grid">
+        <div class="print-option-box">
+          <div class="print-option-title">📅 일별 공장 작업 지시서 인쇄 (추천)</div>
+          <div class="print-option-row">
+            <label for="printDateSelect" style="font-size:12.5px;font-weight:700;">인쇄할 날짜:</label>
+            <input type="date" id="printDateSelect" class="sort-select" style="padding:6px 10px;font-size:13px;" />
+            <select id="printSavedDateQuick" class="sort-select" style="padding:6px 10px;font-size:12.5px;">
+              <option value="">저장된 날짜 빠른 선택...</option>
+            </select>
+          </div>
+          <div id="printDatePreview" class="print-preview-box"></div>
+          <div style="display:flex;gap:8px;margin-top:10px;">
+            <button type="button" class="btn btn-primary" id="executeDailyPrintBtn" style="flex:1;">
+              🖨️ 선택한 날짜 발주서 프린트
+            </button>
+            <button type="button" class="btn btn-soft" id="copyDailyPrintTextBtn">
+              📋 카톡용 복사
+            </button>
+          </div>
+        </div>
+
+        <div class="print-option-box">
+          <div class="print-option-title">👕 현재 디자인 전체 발주 현황 인쇄</div>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
+            현재 선택된 디자인의 <strong>매장별 발주 내역(빨간 체크) + 색상별 총수량·남은 수량</strong> 전체를 A4 양식으로 인쇄합니다.
+          </p>
+          <button type="button" class="btn btn-soft" id="executeDesignPrintBtn" style="width:100%;">
+            🖨️ 현재 선택 디자인 전체 현황 프린트
+          </button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close-modal="printModal">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. 공장 작업 지시 이력 모달 -->
+  <div id="historyModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="historyModalTitle">📋 공장 작업 지시 변경 이력</h3>
+        <button type="button" class="icon-btn" data-close-modal="historyModal" aria-label="닫기">✕</button>
+      </div>
+      <p class="modal-desc">공장 작업 지시 저장·수정·삭제 내역이 시간순으로 자동 기록됩니다.</p>
+      <div id="historyListContainer" class="history-list"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-danger btn-sm" id="clearHistoryBtn">이력 비우기</button>
+        <button type="button" class="btn btn-primary" data-close-modal="historyModal">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="../../assets/lumie-bridge.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

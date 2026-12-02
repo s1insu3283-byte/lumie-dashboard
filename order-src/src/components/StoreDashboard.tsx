@@ -246,7 +246,7 @@ export const StoreDashboard: React.FC<StoreDashboardProps> = ({
 
     const ok = await confirm({
       title: '수동 주문 기록을 저장할까요?',
-      message: '저장 시 2번 매장별 입출금 내역의 출고 금액에도 자동으로 반영됩니다.',
+      message: '저장 시 2번 매장별 입출금(출고 금액)과 4번 공장 발주 대시보드(색상별 수량)에 자동 반영됩니다.',
       rows: [
         { label: '작업자', value: currentAuthor },
         { label: '매장명', value: store.name },
@@ -256,7 +256,7 @@ export const StoreDashboard: React.FC<StoreDashboardProps> = ({
         { label: '1벌당 단가', value: `${formatCurrency(unitPrice)}원` },
         { label: '주문 수량', value: `${quantity.toLocaleString()} 장`, highlight: 'primary' },
         {
-          label: '총 발주 금액 (출고 자동반영)',
+          label: '총 발주 금액 (출고·공장 자동반영)',
           value: `${formatCurrency(totalAmt)}원`,
           highlight: 'primary',
           large: true,
@@ -300,7 +300,7 @@ export const StoreDashboard: React.FC<StoreDashboardProps> = ({
     }
 
     setSavedNotice(
-      `'${finalGarmentName} (${finalColor})' ${quantity.toLocaleString()}장 (${formatCurrency(totalAmt)}원) 등록 완료 · 2번 입출금 출고금액 자동반영! (작업자: ${currentAuthor})`
+      `'${finalGarmentName} (${finalColor})' ${quantity.toLocaleString()}장 (${formatCurrency(totalAmt)}원) 등록 완료 · 2번 입출금 & 4번 공장발주 자동반영! (작업자: ${currentAuthor})`
     );
     setTimeout(() => setSavedNotice(null), 4500);
 

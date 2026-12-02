@@ -186,7 +186,7 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
 
     const ok = await confirm({
       title: '매장 발주 등록을 다시 한 번 확인해 주세요',
-      message: '발주 등록 시 2번 매장별 입출금 내역의 출고 금액에도 자동으로 반영됩니다.',
+      message: '발주 등록 시 2번 매장별 입출금(출고 금액)과 4번 공장 발주 대시보드(색상별 수량)에 자동 반영됩니다.',
       rows: [
         { label: '작업자', value: currentAuthor },
         { label: '대상 매장', value: activeStore.name },
@@ -195,7 +195,7 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
         { label: '1벌당 단가', value: `${formatCurrency(currentUnitPrice)}원` },
         { label: '총 발주 수량', value: `${totalQuantity.toLocaleString()} 장`, highlight: 'primary' },
         {
-          label: '총 발주 금액 (출고 자동반영)',
+          label: '총 발주 금액 (출고·공장 자동반영)',
           value: `${formatCurrency(totalGrandAmount)}원`,
           highlight: 'primary',
           large: true,
@@ -224,7 +224,7 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
 
     if (!openDashboardImmediately) {
       setAppliedToast(
-        `[${activeStore.name}] '${activeGarment.name}' 총 ${totalQuantity.toLocaleString()}장 (${formatCurrency(totalGrandAmount)}원) 발주 완료 · 2번 입출금 출고 자동반영! (작업자: ${currentAuthor})`
+        `[${activeStore.name}] '${activeGarment.name}' 총 ${totalQuantity.toLocaleString()}장 (${formatCurrency(totalGrandAmount)}원) 발주 완료 · 2번 입출금 & 4번 공장발주 자동반영! (작업자: ${currentAuthor})`
       );
       setTimeout(() => setAppliedToast(null), 4500);
     }

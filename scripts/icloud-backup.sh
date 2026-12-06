@@ -57,9 +57,12 @@ if force_flag != "--force" and last_rev == rev and os.path.exists(os.path.join(i
     sys.exit(0)
 
 now = datetime.now()
-stamp = now.strftime("%Y%m%d_%H%M%S")
-filename = f"LUMIE_아이클라우드백업_{stamp}.json"
+base_name = now.strftime("%Y-%m-%d_%H시%M분")
+filename = f"{base_name}.json"
 out_path = os.path.join(icloud_dir, filename)
+if os.path.exists(out_path):
+    filename = now.strftime("%Y-%m-%d_%H시%M분%S초.json")
+    out_path = os.path.join(icloud_dir, filename)
 latest_path = os.path.join(icloud_dir, "LUMIE_최신백업.json")
 
 payload["icloudSyncedAt"] = now.isoformat()
@@ -74,9 +77,16 @@ with open(latest_path, "w", encoding="utf-8") as latest:
 with open(state_file, "w", encoding="utf-8") as sf:
     sf.write(rev)
 
-# 오래된 백업은 최신 60개만 유지
+# 오래된 백업은 최신 60개만 유지 (날짜형 및 구형 파일명 모두 포함)
+import re
+date_pat = re.compile(r"^\d{4}-\d{2}-\d{2}_.*\.json$")
 files = sorted(
-    [fn for fn in os.listdir(icloud_dir) if fn.startswith("LUMIE_아이클라우드백업_") and fn.endswith(".json")],
+    [
+        fn for fn in os.listdir(icloud_dir)
+        if fn.endswith(".json") and fn != "LUMIE_최신백업.json"
+        and (date_pat.match(fn) or fn.startswith("LUMIE_아이클라우드백업_"))
+    ],
+    key=lambda fn: os.path.getmtime(os.path.join(icloud_dir, fn)),
     reverse=True
 )
 for old in files[60:]:

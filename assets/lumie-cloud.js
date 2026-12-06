@@ -600,7 +600,7 @@
     const cfg = getConfig();
     const op = getActiveAuthor();
     const snapshot = collectSnapshot();
-    const finalLabel = String(label || "").trim() || `수동 백업 (${getNowLabel()})`;
+    const finalLabel = String(label || "").trim() || `${getNowLabel()} 백업`;
 
     try {
       const res = await fetch(`${cfg.url}/rest/v1/lumie_backups`, {
@@ -697,7 +697,7 @@
     const list = listLocalBackups();
     const item = {
       id: `lb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      label: String(label || "").trim() || `로컬 백업 (${getNowLabel()})`,
+      label: String(label || "").trim() || `${getNowLabel()} 안전백업`,
       createdAt: new Date().toISOString(),
       createdBy: getActiveAuthor(),
       payload: collectSnapshot(),
@@ -736,12 +736,22 @@
   // ──────────────────────────────
   // 백업 공간 ③: JSON 파일 다운로드 & 파일에서 복원
   // ──────────────────────────────
+  function formatDateBackupFilename(d = new Date(), includeSeconds = false) {
+    const y = d.getFullYear();
+    const mo = String(d.getMonth() + 1).padStart(2, "0");
+    const da = String(d.getDate()).padStart(2, "0");
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    const ss = String(d.getSeconds()).padStart(2, "0");
+    return includeSeconds
+      ? `${y}-${mo}-${da}_${hh}시${mm}분${ss}초.json`
+      : `${y}-${mo}-${da}_${hh}시${mm}분.json`;
+  }
+
   function downloadJsonBackup() {
     if (isFactoryViewer()) return false;
     const snapshot = collectSnapshot();
-    const d = new Date();
-    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
-    const filename = `LUMIE_전체백업_${stamp}.json`;
+    const filename = formatDateBackupFilename(new Date(), false);
     const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -891,12 +901,17 @@
 
   async function writeSnapshotToHandle(handle, label = "") {
     const snapshot = collectSnapshot();
-    snapshot.backupLabel = String(label || "").trim() || `아이클라우드 백업 (${getNowLabel()})`;
+    snapshot.backupLabel = String(label || "").trim() || `${getNowLabel()} 아이클라우드 백업`;
     const jsonText = JSON.stringify(snapshot, null, 2);
 
-    const d = new Date();
-    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}_${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}${String(d.getSeconds()).padStart(2, "0")}`;
-    const filename = `LUMIE_아이클라우드백업_${stamp}.json`;
+    const now = new Date();
+    let filename = formatDateBackupFilename(now, false);
+    try {
+      await handle.getFileHandle(filename, { create: false });
+      filename = formatDateBackupFilename(now, true);
+    } catch {
+      // 같은 분에 기존 파일 없으면 YYYY-MM-DD_HH시MM분.json 그대로 사용
+    }
 
     const fh = await handle.getFileHandle(filename, { create: true });
     const writable = await fh.createWritable();
@@ -971,7 +986,7 @@
 
       const items = [];
       for await (const entry of handle.values()) {
-        if (entry.kind === "file" && entry.name.endsWith(".json") && entry.name.startsWith("LUMIE_")) {
+        if (entry.kind === "file" && !entry.name.startsWith(".") && entry.name.endsWith(".json")) {
           try {
             const file = await entry.getFile();
             items.push({

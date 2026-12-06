@@ -3698,6 +3698,10 @@
             showToast(`1번 발주에서 '${msg.designName}' 디자인이 자동 추가되었습니다.`);
           } else if (msg.reason === "store-added") {
             showToast(`1번 발주에서 '${msg.storeName}' 매장이 자동 추가되었습니다.`);
+          } else if (msg.reason === "store-renamed") {
+            showToast(`1번 발주에서 '${msg.oldName}' → '${msg.storeName}'(으)로 상호가 변경되었습니다.`);
+          } else if (msg.reason === "store-deleted") {
+            showToast(`1번 발주에서 '${msg.storeName}' 매장이 연동 삭제되었습니다.`);
           }
         }
       }

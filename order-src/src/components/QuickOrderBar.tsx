@@ -16,6 +16,7 @@ import {
   Layers,
   ChevronDown,
   Sparkles,
+  Pencil,
 } from 'lucide-react';
 
 interface QuickOrderBarProps {
@@ -23,6 +24,7 @@ interface QuickOrderBarProps {
   selectedStoreId: string | null;
   onSelectStore: (storeId: string) => void;
   onAddStore: (name: string) => void;
+  onRenameStore?: (storeId: string) => void;
   onDeleteStore: (storeId: string) => void;
   onOpenStoreDashboard: (storeId: string) => void;
 
@@ -53,6 +55,7 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
   stores,
   selectedStoreId,
   onAddStore,
+  onRenameStore,
   onDeleteStore,
   onOpenStoreDashboard,
 
@@ -307,6 +310,18 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
               >
                 <span>{showAllStores ? '최근 5개' : `전체 (${stores.length})`}</span>
                 <ChevronDown size={13} className={`transition-transform ${showAllStores ? 'rotate-180' : ''}`} />
+              </button>
+            )}
+
+            {activeStore && onRenameStore && (
+              <button
+                type="button"
+                onClick={() => onRenameStore(activeStore.id)}
+                className="text-[12px] font-medium text-[#374151] dark:text-[#e2e8f0] flex items-center gap-1 bg-white dark:bg-[#1e293b] hover:bg-[#f3f4f6] dark:hover:bg-[#263348] px-2.5 py-1.5 rounded-[6px] border border-[#d1d5db] dark:border-[#475569] transition cursor-pointer"
+                title={`${activeStore.name} 상호(매장명) 변경`}
+              >
+                <Pencil size={12} />
+                <span>상호 변경</span>
               </button>
             )}
 

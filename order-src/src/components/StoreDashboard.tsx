@@ -2,10 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Store, Garment, StoreOrder, GarmentCostData } from '../types/store';
 import { calculateSellingPrice, formatCurrency, getUnitTotalCost } from '../utils/calculator';
 import { getColorTheme } from '../utils/colorTheme';
+import { getStoreRegion } from '../utils/storeRegion';
 import { GarmentIcon } from './GarmentIcon';
 import { useConfirm } from './ConfirmModal';
 import { ConfirmNumberInput } from './ConfirmNumberInput';
-import { Filter, ArrowLeft, Trash2, Calculator, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { Filter, ArrowLeft, Trash2, Calculator, RotateCcw, CheckCircle2, Pencil } from 'lucide-react';
 
 const getLocalTodayString = () => {
   const now = new Date();
@@ -23,6 +24,7 @@ interface StoreDashboardProps {
   currentAuthor: string;
   onBack: () => void;
   onOrderForThisStore: () => void;
+  onRenameStore: (storeId: string) => void;
   onDeleteStore: (storeId: string) => void;
   onAddOrder: (order: Omit<StoreOrder, 'id'>) => void;
   onDeleteOrder: (orderId: string) => void;
@@ -38,6 +40,7 @@ export const StoreDashboard: React.FC<StoreDashboardProps> = ({
   currentAuthor,
   onBack,
   onOrderForThisStore,
+  onRenameStore,
   onDeleteStore,
   onAddOrder,
   onDeleteOrder,
@@ -348,9 +351,32 @@ export const StoreDashboard: React.FC<StoreDashboardProps> = ({
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-[22px] font-extrabold tracking-[-0.025em] text-[#111827] dark:text-[#f8fafc]">
-              {store.name}
+            <h1
+              className={`text-[22px] font-extrabold tracking-[-0.025em] inline-flex items-center gap-2 ${
+                getStoreRegion(store.name) === 'hk'
+                  ? 'text-[#b91c1c] dark:text-[#fca5a5]'
+                  : getStoreRegion(store.name) === 'tw'
+                  ? 'text-[#1d4ed8] dark:text-[#93c5fd]'
+                  : 'text-[#111827] dark:text-[#f8fafc]'
+              }`}
+            >
+              {getStoreRegion(store.name) === 'hk' && (
+                <span className="w-2.5 h-2.5 rounded-full bg-[#dc2626] dark:bg-[#ef4444] shrink-0" />
+              )}
+              {getStoreRegion(store.name) === 'tw' && (
+                <span className="w-2.5 h-2.5 rounded-full bg-[#2563eb] dark:bg-[#3b82f6] shrink-0" />
+              )}
+              <span>{store.name}</span>
             </h1>
+            <button
+              type="button"
+              onClick={() => onRenameStore(store.id)}
+              title="매장 이름(상호) 변경"
+              className="inline-flex items-center gap-1 text-[12px] px-2.5 py-1 rounded-[6px] border border-[#d1d5db] dark:border-[#475569] bg-white dark:bg-[#1e293b] hover:bg-[#f3f4f6] dark:hover:bg-[#263348] text-[#374151] dark:text-[#e2e8f0] font-semibold transition-colors cursor-pointer"
+            >
+              <Pencil size={12} />
+              <span>상호 변경</span>
+            </button>
             <span className="inline-flex items-center text-[12px] px-2.5 py-0.5 rounded-full bg-white dark:bg-[#1e293b] border border-[#e5e7eb] dark:border-[#334155] text-[#374151] dark:text-[#e2e8f0] font-medium">
               전체 주문 {storeOrders.length}건
             </span>

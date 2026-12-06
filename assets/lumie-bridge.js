@@ -932,6 +932,200 @@
   }
 
   /**
+   * 1번 발주에서 매장 삭제 전 2번 입출금 · 4번 공장 발주 영향도(거래 건수/미수금/주문 건수) 조회
+   */
+  function getLinkedStoreImpact({ id, name }) {
+    const trimmed = String(name || "").trim().toLowerCase();
+    const result = {
+      ledgerExists: false,
+      ledgerRecordCount: 0,
+      ledgerShip: 0,
+      ledgerPay: 0,
+      ledgerBalance: 0,
+      factoryExists: false,
+      factoryOrderCount: 0,
+      factoryTotalQty: 0,
+      hasLinkedHistory: false,
+    };
+
+    const ledger = safeReadJson(KEYS.STORE_LEDGER, null);
+    if (ledger && Array.isArray(ledger.stores)) {
+      const matched =
+        (id && ledger.stores.find((s) => s.linkedOrderStoreId === id)) ||
+        (trimmed && ledger.stores.find((s) => String(s.name || "").trim().toLowerCase() === trimmed)) ||
+        null;
+      if (matched) {
+        result.ledgerExists = true;
+        const recs = Array.isArray(matched.records) ? matched.records : [];
+        result.ledgerRecordCount = recs.length;
+        for (const r of recs) {
+          result.ledgerShip += Number(r.ship || 0);
+          result.ledgerPay += Number(r.pay || 0);
+        }
+        result.ledgerBalance = result.ledgerShip - result.ledgerPay;
+      }
+    }
+
+    const fState = safeReadJson(KEYS.FACTORY, null);
+    if (fState && Array.isArray(fState.stores)) {
+      const matched =
+        (id && fState.stores.find((s) => s.linkedOrderStoreId === id || s.id === id)) ||
+        (trimmed && fState.stores.find((s) => String(s.name || "").trim().toLowerCase() === trimmed)) ||
+        null;
+      if (matched) {
+        result.factoryExists = true;
+        const orders = Array.isArray(fState.orders)
+          ? fState.orders.filter((o) => o.storeId === matched.id)
+          : [];
+        result.factoryOrderCount = orders.length;
+        result.factoryTotalQty = orders.reduce((s, o) => s + Math.max(0, Number(o.quantity || 0)), 0);
+      }
+    }
+
+    result.hasLinkedHistory = result.ledgerRecordCount > 0 || result.factoryOrderCount > 0;
+    return result;
+  }
+
+  /**
+   * 1번 발주 매장 삭제 시 2번 매장별 입출금 · 4번 공장 발주 연동 삭제 (사용자 선택/조건부)
+   */
+  function removeStoreFromLinkedModules({
+    id,
+    name,
+    removeLedger = true,
+    removeFactory = true,
+    author,
+  }) {
+    const cleanName = String(name || "").trim();
+    const op = normalizeAuthor(author || getActiveAuthor());
+    let removedLedger = false;
+    let removedFactory = false;
+    let removedFactoryOrders = 0;
+
+    if (removeLedger) {
+      const ledger = safeReadJson(KEYS.STORE_LEDGER, null);
+      if (ledger && Array.isArray(ledger.stores)) {
+        const matched = findLedgerStore(ledger, id, cleanName);
+        if (matched) {
+          ledger.stores = ledger.stores.filter((s) => s.id !== matched.id);
+          ledger.updatedAt = new Date().toISOString();
+          safeWriteJson(KEYS.STORE_LEDGER, ledger);
+          removedLedger = true;
+          syncStorePaymentsToPartnership();
+          broadcast({
+            type: "lumie:store-ledger-updated",
+            reason: "store-deleted",
+            storeName: matched.name || cleanName,
+          });
+        }
+      }
+    }
+
+    if (removeFactory) {
+      const fState = safeReadJson(KEYS.FACTORY, null);
+      if (fState && Array.isArray(fState.stores)) {
+        const matched = findFactoryStore(fState, id, cleanName);
+        if (matched) {
+          fState.stores = fState.stores.filter((s) => s.id !== matched.id);
+          if (Array.isArray(fState.orders)) {
+            const before = fState.orders.length;
+            fState.orders = fState.orders.filter((o) => o.storeId !== matched.id);
+            removedFactoryOrders = before - fState.orders.length;
+          }
+          safeWriteJson(KEYS.FACTORY, fState);
+          removedFactory = true;
+          broadcast({
+            type: "lumie:factory-updated",
+            reason: "store-deleted",
+            storeName: matched.name || cleanName,
+          });
+        }
+      }
+    }
+
+    if (removedLedger || removedFactory) {
+      const targets = [
+        removedLedger ? "2번 입출금" : null,
+        removedFactory ? `4번 공장 발주${removedFactoryOrders > 0 ? `(주문 ${removedFactoryOrders}건)` : ""}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      logActivity(
+        "order",
+        "매장 연동 삭제",
+        `'${cleanName}' 매장 → ${targets} 동시 삭제`,
+        null,
+        op
+      );
+    }
+
+    return { removedLedger, removedFactory, removedFactoryOrders };
+  }
+
+  /**
+   * 1번 발주에서 매장 상호명 변경 시 2번 입출금 · 3번 자금관리 · 4번 공장 발주 동시 자동 변경
+   */
+  function syncRenamedStoreFromOrder({ id, oldName, newName, author }) {
+    const cleanOld = String(oldName || "").trim();
+    const cleanNew = String(newName || "").trim();
+    if (!cleanNew || cleanOld === cleanNew) {
+      return { updatedLedger: false, updatedFactory: false };
+    }
+
+    const op = normalizeAuthor(author || getActiveAuthor());
+    let updatedLedger = false;
+    let updatedFactory = false;
+
+    const ledger = safeReadJson(KEYS.STORE_LEDGER, null);
+    if (ledger && Array.isArray(ledger.stores)) {
+      const matched = findLedgerStore(ledger, id, cleanOld);
+      if (matched) {
+        matched.name = cleanNew;
+        if (id && !matched.linkedOrderStoreId) matched.linkedOrderStoreId = id;
+        ledger.updatedAt = new Date().toISOString();
+        safeWriteJson(KEYS.STORE_LEDGER, ledger);
+        updatedLedger = true;
+        syncStorePaymentsToPartnership();
+        broadcast({
+          type: "lumie:store-ledger-updated",
+          reason: "store-renamed",
+          oldName: cleanOld,
+          storeName: cleanNew,
+        });
+      }
+    }
+
+    const fState = safeReadJson(KEYS.FACTORY, null);
+    if (fState && Array.isArray(fState.stores)) {
+      const matched = findFactoryStore(fState, id, cleanOld);
+      if (matched) {
+        matched.name = cleanNew;
+        if (id && !matched.linkedOrderStoreId) matched.linkedOrderStoreId = id;
+        safeWriteJson(KEYS.FACTORY, fState);
+        updatedFactory = true;
+        broadcast({
+          type: "lumie:factory-updated",
+          reason: "store-renamed",
+          oldName: cleanOld,
+          storeName: cleanNew,
+        });
+      }
+    }
+
+    if (updatedLedger || updatedFactory) {
+      logActivity(
+        "order",
+        "매장 상호 연동 변경",
+        `'${cleanOld}' → '${cleanNew}' (2번 입출금·4번 공장 발주 자동 반영)`,
+        null,
+        op
+      );
+    }
+
+    return { updatedLedger, updatedFactory };
+  }
+
+  /**
    * [자동연동 ③] 2번 매장별 총 입금금액 → 3번 동업자금 관리 '유보금 입금 내역' 날짜별 자동 반영
    */
   function syncStorePaymentsToPartnership() {
@@ -1161,6 +1355,9 @@
     syncOrdersToFactory,
     removeLinkedOrderFromStoreLedger,
     removeLinkedOrderFromFactory,
+    getLinkedStoreImpact,
+    removeStoreFromLinkedModules,
+    syncRenamedStoreFromOrder,
     syncStorePaymentsToPartnership,
     getPortalSummary,
     formatMoney,

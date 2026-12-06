@@ -21,6 +21,7 @@ interface StoreSidebarProps {
   onOpenMonthlyProfit: () => void;
   onOpenStoreDashboard: (storeId: string) => void;
   onAddStore: (name: string) => void;
+  onRenameStore: (storeId: string) => void;
   onDeleteStore: (storeId: string) => void;
   onOpenMobileModal: () => void;
   onOpenPrintModal: () => void;
@@ -56,6 +57,7 @@ export const StoreSidebar: React.FC<StoreSidebarProps> = ({
   onOpenMonthlyProfit,
   onOpenStoreDashboard,
   onAddStore,
+  onRenameStore,
   onDeleteStore,
   onOpenMobileModal,
   onOpenPrintModal,
@@ -503,22 +505,41 @@ export const StoreSidebar: React.FC<StoreSidebarProps> = ({
                     </div>
                   </button>
 
-                  {/* 호버 시 삭제 미니 버튼 */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteStore(store.id);
-                    }}
-                    title="매장 삭제"
-                    className={`opacity-0 group-hover:opacity-100 absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded flex items-center justify-center text-[11px] transition-opacity cursor-pointer ${
-                      isViewingDashboard
-                        ? 'bg-[#0f172a]/70 text-white hover:bg-red-600'
-                        : 'bg-white dark:bg-[#1e293b] border border-[#e5e7eb] dark:border-[#334155] text-[#6b7280] hover:text-[#dc2626] hover:bg-[#fef2f2]'
-                    }`}
-                  >
-                    ✕
-                  </button>
+                  {/* 호버 시 상호 변경 / 삭제 미니 버튼 */}
+                  <div className="opacity-0 group-hover:opacity-100 absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1 transition-opacity">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRenameStore(store.id);
+                      }}
+                      title="상호(매장명) 변경"
+                      aria-label="상호 변경"
+                      className={`w-5 h-5 rounded flex items-center justify-center text-[11px] cursor-pointer ${
+                        isViewingDashboard
+                          ? 'bg-[#0f172a]/70 text-white hover:bg-[#2563eb]'
+                          : 'bg-white dark:bg-[#1e293b] border border-[#e5e7eb] dark:border-[#334155] text-[#6b7280] hover:text-[#2563eb] hover:bg-[#eff6ff]'
+                      }`}
+                    >
+                      ✎
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteStore(store.id);
+                      }}
+                      title="매장 삭제"
+                      aria-label="매장 삭제"
+                      className={`w-5 h-5 rounded flex items-center justify-center text-[11px] cursor-pointer ${
+                        isViewingDashboard
+                          ? 'bg-[#0f172a]/70 text-white hover:bg-red-600'
+                          : 'bg-white dark:bg-[#1e293b] border border-[#e5e7eb] dark:border-[#334155] text-[#6b7280] hover:text-[#dc2626] hover:bg-[#fef2f2]'
+                      }`}
+                    >
+                      ✕
+                    </button>
+                  </div>
                 </div>
               );
             })

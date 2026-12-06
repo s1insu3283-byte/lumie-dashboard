@@ -2623,6 +2623,10 @@
         showToast(`1번 발주 대시보드에서 ${msg.storeName || "매장"} 출고 ${formatMoney(msg.totalShip || 0)}이 자동 반영되었습니다.`);
       } else if (msg.type === "lumie:store-ledger-updated" && msg.reason === "store-added") {
         showToast(`1번 발주 대시보드에서 '${msg.storeName}' 매장이 자동 추가되었습니다.`);
+      } else if (msg.type === "lumie:store-ledger-updated" && msg.reason === "store-renamed") {
+        showToast(`1번 발주 대시보드에서 '${msg.oldName}' → '${msg.storeName}'(으)로 상호가 변경되었습니다.`);
+      } else if (msg.type === "lumie:store-ledger-updated" && msg.reason === "store-deleted") {
+        showToast(`1번 발주 대시보드에서 '${msg.storeName}' 매장이 연동 삭제되었습니다.`);
       }
     }
   });

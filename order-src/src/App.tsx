@@ -14,18 +14,23 @@ import { PricingSection } from './components/PricingSection';
 import { PrintQuotationModal } from './components/PrintQuotationModal';
 import { MobileConnectModal } from './components/MobileConnectModal';
 import { useConfirm } from './components/ConfirmModal';
-import { calculateSellingPrice, exportToCSV, getUnitTotalCost } from './utils/calculator';
+import { calculateSellingPrice, exportToCSV, formatCurrency, getUnitTotalCost } from './utils/calculator';
 import { getColorTheme } from './utils/colorTheme';
+import { getStoreRegion } from './utils/storeRegion';
 import {
   getCurrentOperator,
   syncAddedStoreToLedger,
   syncDesignToFactory,
   syncOrdersToLedger,
   removeOrderFromLedger,
+  getLinkedStoreImpact,
+  removeLinkedStoreFromModules,
+  syncRenamedStoreToModules,
+  LinkedStoreImpact,
   logOrderActivity,
   notifyOrderDataChanged,
 } from './utils/lumieSync';
-import { Calculator } from 'lucide-react';
+import { AlertTriangle, Calculator, Pencil, X } from 'lucide-react';
 
 const THEME_KEY = 'apparel_calculator_theme';
 const STORES_KEY = 'app_stores';
@@ -426,28 +431,105 @@ export const App: React.FC = () => {
     syncAddedStoreToLedger(newStore, op);
   };
 
-  const handleDeleteStore = async (id: string) => {
+  // 조건부 매장 삭제 모달 & 상호(매장명) 변경 모달 상태
+  const [deleteStoreModal, setDeleteStoreModal] = useState<{
+    store: Store;
+    orderCount: number;
+    impact: LinkedStoreImpact;
+    alsoDeleteLinked: boolean;
+  } | null>(null);
+
+  const [renameStoreModal, setRenameStoreModal] = useState<{
+    store: Store;
+    nextName: string;
+    error: string;
+  } | null>(null);
+
+  const handleOpenRenameStore = (id: string) => {
     const target = stores.find((s) => s.id === id);
-    const storeOrderCount = orders.filter((o) => o.storeId === id).length;
-    const ok = await confirm({
-      title: '매장을 삭제할까요?',
-      message: '해당 매장과 연결된 모든 주문 내역이 함께 삭제되며 되돌릴 수 없습니다.',
-      danger: true,
-      rows: [
-        { label: '작업자', value: currentAuthor },
-        { label: '삭제할 매장명', value: target?.name || '-', highlight: 'danger', large: true },
-        { label: '함께 삭제되는 주문', value: `${storeOrderCount}건` },
-      ],
-      confirmText: '확인하고 매장 삭제',
-      cancelText: '취소',
+    if (!target) return;
+    setRenameStoreModal({
+      store: target,
+      nextName: target.name,
+      error: '',
     });
-    if (!ok) return;
+  };
+
+  const handleConfirmRenameStore = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renameStoreModal) return;
+    const { store, nextName } = renameStoreModal;
+    const trimmed = nextName.trim();
+    if (!trimmed) {
+      setRenameStoreModal({ ...renameStoreModal, error: '변경할 상호(매장명)를 입력해 주세요.' });
+      return;
+    }
+    if (trimmed === store.name) {
+      setRenameStoreModal(null);
+      return;
+    }
+    const isDuplicate = stores.some(
+      (s) => s.id !== store.id && s.name.trim().toLowerCase() === trimmed.toLowerCase()
+    );
+    if (isDuplicate) {
+      setRenameStoreModal({ ...renameStoreModal, error: '이미 같은 이름의 매장이 등록되어 있습니다.' });
+      return;
+    }
 
     const op = getCurrentOperator();
+    const oldName = store.name;
+    setStores((prev) => prev.map((s) => (s.id === store.id ? { ...s, name: trimmed } : s)));
+    syncRenamedStoreToModules(store, oldName, trimmed, op);
+    logOrderActivity('매장 상호 변경', `'${oldName}' → '${trimmed}'`, null, op);
+    notifyOrderDataChanged('store-renamed');
+    setRenameStoreModal(null);
+  };
+
+  const handleDeleteStore = (id: string) => {
+    const target = stores.find((s) => s.id === id);
+    if (!target) return;
+    const storeOrderCount = orders.filter((o) => o.storeId === id).length;
+    const impact = getLinkedStoreImpact(target);
+    // 거래·주문 내역이 없는 빈 매장은 기본 동시 삭제 체크, 미수금/거래/공장 주문이 있으면 장부 보호를 위해 기본 해제
+    const defaultAlsoDelete = !impact.hasLinkedHistory;
+    setDeleteStoreModal({
+      store: target,
+      orderCount: storeOrderCount,
+      impact,
+      alsoDeleteLinked: defaultAlsoDelete,
+    });
+  };
+
+  const handleConfirmDeleteStore = () => {
+    if (!deleteStoreModal) return;
+    const { store, orderCount, impact, alsoDeleteLinked } = deleteStoreModal;
+    const id = store.id;
+    const op = getCurrentOperator();
+
     setStores((prev) => prev.filter((s) => s.id !== id));
     setRecentStoreIds((prev) => prev.filter((rid) => rid !== id));
     setOrders((prev) => prev.filter((o) => o.storeId !== id));
-    logOrderActivity('매장 삭제', `'${target?.name || id}' 매장 삭제 (주문 ${storeOrderCount}건 포함)`, null, op);
+
+    if (alsoDeleteLinked && (impact.ledgerExists || impact.factoryExists)) {
+      removeLinkedStoreFromModules(
+        store,
+        { removeLedger: impact.ledgerExists, removeFactory: impact.factoryExists },
+        op
+      );
+    }
+
+    logOrderActivity(
+      '매장 삭제',
+      `'${store.name}' 매장 삭제 (주문 ${orderCount}건${
+        alsoDeleteLinked && (impact.ledgerExists || impact.factoryExists)
+          ? ' · 2번 입출금/4번 공장 발주 동시 삭제'
+          : ' · 2번/4번 유지'
+      })`,
+      null,
+      op
+    );
+    notifyOrderDataChanged('store-deleted');
+
     if (selectedStoreId === id) {
       const remaining = stores.filter((s) => s.id !== id);
       setSelectedStoreId(remaining.length > 0 ? remaining[0].id : null);
@@ -456,6 +538,7 @@ export const App: React.FC = () => {
       setActiveStoreDashboardId(null);
       setActiveView('calculator');
     }
+    setDeleteStoreModal(null);
   };
 
   // 2단계: 의류 추가 핸들러 (→ 4번 공장 발주 디자인 자동 추가)
@@ -772,6 +855,7 @@ export const App: React.FC = () => {
         onOpenMonthlyProfit={handleOpenMonthlyProfit}
         onOpenStoreDashboard={handleOpenStoreDashboard}
         onAddStore={handleAddStore}
+        onRenameStore={handleOpenRenameStore}
         onDeleteStore={handleDeleteStore}
         onOpenMobileModal={() => setIsMobileModalOpen(true)}
         onOpenPrintModal={() => setIsPrintModalOpen(true)}
@@ -824,6 +908,7 @@ export const App: React.FC = () => {
                   handleSelectStoreWithRecent(activeStoreDashboard.id);
                   handleGoHome();
                 }}
+                onRenameStore={handleOpenRenameStore}
                 onDeleteStore={handleDeleteStore}
                 onAddOrder={handleAddOrder}
                 onDeleteOrder={handleDeleteOrder}
@@ -839,6 +924,7 @@ export const App: React.FC = () => {
                   selectedStoreId={selectedStoreId}
                   onSelectStore={(id) => setSelectedStoreId(id)}
                   onAddStore={handleAddStore}
+                  onRenameStore={handleOpenRenameStore}
                   onDeleteStore={handleDeleteStore}
                   onOpenStoreDashboard={handleOpenStoreDashboard}
                   garments={garments}
@@ -963,6 +1049,266 @@ export const App: React.FC = () => {
         onClose={() => setIsMobileModalOpen(false)}
         networkUrl="https://s1insu3283-byte.github.io/lumie-dashboard/"
       />
+
+      {/* 매장 상호(이름) 변경 모달 */}
+      {renameStoreModal && (
+        <div
+          className="fixed inset-0 z-[260] bg-[#0f172a]/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setRenameStoreModal(null)}
+        >
+          <div
+            className="bg-white dark:bg-[#1e293b] border border-[#e5e7eb] dark:border-[#334155] rounded-[14px] w-full max-w-[430px] p-5 shadow-[0_12px_32px_rgba(15,23,42,0.22)] animate-fadeIn"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Pencil size={17} className="text-[#2563eb] dark:text-[#60a5fa] shrink-0" />
+                <h3 className="text-[16px] font-bold text-[#111827] dark:text-[#f8fafc]">
+                  매장 상호(이름) 변경
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRenameStoreModal(null)}
+                aria-label="닫기"
+                className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[6px] text-[#6b7280] hover:bg-[#f3f4f6] dark:hover:bg-[#263348] hover:text-[#111827] dark:hover:text-white cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <p className="text-[12.5px] text-[#6b7280] dark:text-[#94a3b8] mb-3.5 leading-relaxed">
+              변경한 상호는 <strong className="text-[#111827] dark:text-[#f8fafc]">2번 매장별 입출금</strong>과{' '}
+              <strong className="text-[#111827] dark:text-[#f8fafc]">4번 공장 발주 대시보드</strong>에도 자동으로 함께 반영됩니다.
+            </p>
+
+            <form onSubmit={handleConfirmRenameStore} className="flex flex-col gap-3">
+              <div className="rounded-[8px] px-3 py-2 bg-[#f9fafb] dark:bg-[#162032] border border-[#e5e7eb] dark:border-[#334155] text-[12px] flex items-center justify-between">
+                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">현재 상호</span>
+                <span className="font-bold text-[#111827] dark:text-[#f8fafc]">{renameStoreModal.store.name}</span>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[12px] font-semibold text-[#374151] dark:text-[#cbd5e1]">
+                    새 상호(매장명) <span className="text-[#dc2626]">*</span>
+                  </label>
+                  {(() => {
+                    const nextRegion = getStoreRegion(renameStoreModal.nextName);
+                    if (nextRegion === 'hk') {
+                      return (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#fef2f2] dark:bg-[#dc2626]/20 text-[#dc2626] dark:text-[#fca5a5] border border-[#fca5a5] dark:border-[#ef4444]/40">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#dc2626]" />
+                          홍콩 자동 분류 (빨간색)
+                        </span>
+                      );
+                    }
+                    if (nextRegion === 'tw') {
+                      return (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#eff6ff] dark:bg-[#2563eb]/20 text-[#2563eb] dark:text-[#93c5fd] border border-[#93c5fd] dark:border-[#3b82f6]/40">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#2563eb]" />
+                          대만 자동 분류 (파란색)
+                        </span>
+                      );
+                    }
+                    return (
+                      <span className="text-[11px] text-[#6b7280] dark:text-[#94a3b8]">
+                        앞에 &apos;홍콩&apos; 또는 &apos;대만&apos; 입력 시 자동 분류
+                      </span>
+                    );
+                  })()}
+                </div>
+                <input
+                  type="text"
+                  value={renameStoreModal.nextName}
+                  onChange={(e) =>
+                    setRenameStoreModal({
+                      ...renameStoreModal,
+                      nextName: e.target.value,
+                      error: '',
+                    })
+                  }
+                  placeholder="예: 홍콩 IHTI, 대만 타이베이점"
+                  autoFocus
+                  onFocus={(e) => e.target.select()}
+                  className="w-full px-3 py-2 text-[13.5px] font-medium rounded-[6px] border border-[#d1d5db] dark:border-[#475569] bg-white dark:bg-[#0f172a] text-[#111827] dark:text-[#f8fafc] outline-none focus:border-[#1e293b] dark:focus:border-[#3b82f6]"
+                />
+                {renameStoreModal.error && (
+                  <p className="text-[12px] font-semibold text-[#dc2626] dark:text-[#f87171]">
+                    {renameStoreModal.error}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-end gap-2 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setRenameStoreModal(null)}
+                  className="px-3.5 py-2 rounded-[6px] border border-[#d1d5db] dark:border-[#475569] bg-white dark:bg-[#1e293b] hover:bg-[#f3f4f6] dark:hover:bg-[#263348] text-[#111827] dark:text-[#f8fafc] text-[13px] font-medium transition-colors cursor-pointer"
+                >
+                  취소
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-[6px] bg-[#1e293b] hover:bg-[#0f172a] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                >
+                  상호 변경 저장
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 조건부 매장 삭제 확인 모달 (2번 입출금 · 4번 공장 발주 영향도 표시 및 선택 연동) */}
+      {deleteStoreModal && (
+        <div
+          className="fixed inset-0 z-[260] bg-[#0f172a]/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setDeleteStoreModal(null)}
+        >
+          <div
+            className="bg-white dark:bg-[#1e293b] border border-[#e5e7eb] dark:border-[#334155] rounded-[14px] w-full max-w-[470px] p-5 shadow-[0_12px_32px_rgba(15,23,42,0.22)] animate-fadeIn"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <AlertTriangle size={18} className="text-[#dc2626] dark:text-[#f87171] shrink-0" />
+                <h3 className="text-[16px] font-bold text-[#111827] dark:text-[#f8fafc]">
+                  매장을 삭제할까요?
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteStoreModal(null)}
+                aria-label="닫기"
+                className="w-[30px] h-[30px] inline-flex items-center justify-center rounded-[6px] text-[#6b7280] hover:bg-[#f3f4f6] dark:hover:bg-[#263348] hover:text-[#111827] dark:hover:text-white cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <p className="text-[13px] text-[#6b7280] dark:text-[#94a3b8] mb-3.5 leading-relaxed">
+              1번 발주 대시보드의 매장과 주문 내역이 삭제됩니다. 아래 연동 대시보드 현황을 확인해 주세요.
+            </p>
+
+            {/* 영향도 요약 박스 */}
+            <div className="rounded-[10px] p-3.5 mb-3.5 border border-[#dc2626]/35 bg-[#fef2f2] dark:bg-[#f87171]/10 flex flex-col gap-2">
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">작업자</span>
+                <span className="font-bold text-[#111827] dark:text-[#f8fafc]">{currentAuthor}</span>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">삭제할 매장명</span>
+                <span className="font-bold text-[15px] text-[#dc2626] dark:text-[#f87171]">
+                  {deleteStoreModal.store.name}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">1번 발주 주문</span>
+                <span className="font-bold text-[#111827] dark:text-[#f8fafc] tabular-nums">
+                  {deleteStoreModal.orderCount}건
+                </span>
+              </div>
+              <hr className="border-[#dc2626]/20 my-0.5" />
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">2번 매장별 입출금</span>
+                <span
+                  className={`font-bold tabular-nums ${
+                    deleteStoreModal.impact.ledgerBalance > 0
+                      ? 'text-[#dc2626] dark:text-[#f87171]'
+                      : 'text-[#111827] dark:text-[#f8fafc]'
+                  }`}
+                >
+                  {deleteStoreModal.impact.ledgerExists
+                    ? `거래 ${deleteStoreModal.impact.ledgerRecordCount}건 · 잔액 ${formatCurrency(
+                        deleteStoreModal.impact.ledgerBalance
+                      )}원`
+                    : '등록 안 됨'}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">4번 공장 발주</span>
+                <span
+                  className={`font-bold tabular-nums ${
+                    deleteStoreModal.impact.factoryOrderCount > 0
+                      ? 'text-[#dc2626] dark:text-[#f87171]'
+                      : 'text-[#111827] dark:text-[#f8fafc]'
+                  }`}
+                >
+                  {deleteStoreModal.impact.factoryExists
+                    ? `주문 ${deleteStoreModal.impact.factoryOrderCount}건 (${deleteStoreModal.impact.factoryTotalQty.toLocaleString()}장)`
+                    : '등록 안 됨'}
+                </span>
+              </div>
+            </div>
+
+            {/* 조건부 동시 삭제 체크박스 */}
+            {(deleteStoreModal.impact.ledgerExists || deleteStoreModal.impact.factoryExists) && (
+              <label
+                className={`flex items-start gap-2.5 p-3 rounded-[9px] border mb-4 cursor-pointer select-none transition-colors ${
+                  deleteStoreModal.impact.hasLinkedHistory
+                    ? deleteStoreModal.alsoDeleteLinked
+                      ? 'border-[#dc2626] bg-[#fef2f2] dark:bg-[#dc2626]/20'
+                      : 'border-[#f59e0b]/50 bg-[#fffbeb] dark:bg-[#f59e0b]/10'
+                    : 'border-[#d1d5db] dark:border-[#475569] bg-[#f9fafb] dark:bg-[#162032]'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={deleteStoreModal.alsoDeleteLinked}
+                  onChange={(e) =>
+                    setDeleteStoreModal({
+                      ...deleteStoreModal,
+                      alsoDeleteLinked: e.target.checked,
+                    })
+                  }
+                  className="mt-0.5 rounded cursor-pointer accent-[#dc2626]"
+                />
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[12.5px] font-bold text-[#111827] dark:text-[#f8fafc]">
+                    2번 매장별 입출금 · 4번 공장 발주에서도 함께 삭제
+                  </span>
+                  <span
+                    className={`text-[11.5px] leading-snug ${
+                      deleteStoreModal.impact.hasLinkedHistory
+                        ? 'text-[#b45309] dark:text-[#fbbf24] font-medium'
+                        : 'text-[#059669] dark:text-[#34d399]'
+                    }`}
+                  >
+                    {deleteStoreModal.impact.hasLinkedHistory
+                      ? '거래/미수금 또는 공장 주문 내역이 남아 있어 장부 보호를 위해 기본 해제되어 있습니다. 함께 삭제하면 해당 내역도 모두 지워집니다.'
+                      : '연결된 입출금·공장 주문 내역이 없는 빈 매장입니다. 체크 상태로 두면 3개 대시보드에서 한 번에 정리됩니다.'}
+                  </span>
+                </div>
+              </label>
+            )}
+
+            <div className="flex items-center justify-end gap-2 mt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteStoreModal(null)}
+                className="px-3.5 py-2 rounded-[6px] border border-[#d1d5db] dark:border-[#475569] bg-white dark:bg-[#1e293b] hover:bg-[#f3f4f6] dark:hover:bg-[#263348] text-[#111827] dark:text-[#f8fafc] text-[13px] font-medium transition-colors cursor-pointer"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteStore}
+                className="px-4 py-2 rounded-[6px] bg-[#dc2626] hover:bg-[#b91c1c] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+              >
+                {deleteStoreModal.alsoDeleteLinked &&
+                (deleteStoreModal.impact.ledgerExists || deleteStoreModal.impact.factoryExists)
+                  ? '3개 대시보드에서 함께 삭제'
+                  : '1번 발주에서만 삭제'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

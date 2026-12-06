@@ -1,5 +1,17 @@
 import { Store, StoreOrder } from '../types/store';
 
+export interface LinkedStoreImpact {
+  ledgerExists: boolean;
+  ledgerRecordCount: number;
+  ledgerShip: number;
+  ledgerPay: number;
+  ledgerBalance: number;
+  factoryExists: boolean;
+  factoryOrderCount: number;
+  factoryTotalQty: number;
+  hasLinkedHistory: boolean;
+}
+
 interface LumieBridgeApi {
   getActiveAuthor: () => string;
   syncStoreFromOrder: (payload: { id: string; name: string; author: string }) => { created: boolean };
@@ -24,6 +36,20 @@ interface LumieBridgeApi {
     author: string;
   }) => { syncedCount: number; totalQty: number };
   removeLinkedOrderFromStoreLedger: (orderId: string, author?: string) => boolean;
+  getLinkedStoreImpact?: (payload: { id: string; name: string }) => LinkedStoreImpact;
+  removeStoreFromLinkedModules?: (payload: {
+    id: string;
+    name: string;
+    removeLedger?: boolean;
+    removeFactory?: boolean;
+    author?: string;
+  }) => { removedLedger: boolean; removedFactory: boolean; removedFactoryOrders: number };
+  syncRenamedStoreFromOrder?: (payload: {
+    id: string;
+    oldName: string;
+    newName: string;
+    author?: string;
+  }) => { updatedLedger: boolean; updatedFactory: boolean };
   logActivity: (
     moduleId: string,
     action: string,
@@ -97,6 +123,59 @@ export function removeOrderFromLedger(orderId: string, author: string) {
   const b = getBridge();
   if (!b) return false;
   return b.removeLinkedOrderFromStoreLedger(orderId, author);
+}
+
+export function getLinkedStoreImpact(store: Store): LinkedStoreImpact {
+  const empty: LinkedStoreImpact = {
+    ledgerExists: false,
+    ledgerRecordCount: 0,
+    ledgerShip: 0,
+    ledgerPay: 0,
+    ledgerBalance: 0,
+    factoryExists: false,
+    factoryOrderCount: 0,
+    factoryTotalQty: 0,
+    hasLinkedHistory: false,
+  };
+  const b = getBridge();
+  if (!b || typeof b.getLinkedStoreImpact !== 'function') return empty;
+  return b.getLinkedStoreImpact({ id: store.id, name: store.name }) || empty;
+}
+
+export function removeLinkedStoreFromModules(
+  store: Store,
+  options: { removeLedger: boolean; removeFactory: boolean },
+  author: string
+) {
+  const b = getBridge();
+  if (!b || typeof b.removeStoreFromLinkedModules !== 'function') {
+    return { removedLedger: false, removedFactory: false, removedFactoryOrders: 0 };
+  }
+  return b.removeStoreFromLinkedModules({
+    id: store.id,
+    name: store.name,
+    removeLedger: options.removeLedger,
+    removeFactory: options.removeFactory,
+    author,
+  });
+}
+
+export function syncRenamedStoreToModules(
+  store: Store,
+  oldName: string,
+  newName: string,
+  author: string
+) {
+  const b = getBridge();
+  if (!b || typeof b.syncRenamedStoreFromOrder !== 'function') {
+    return { updatedLedger: false, updatedFactory: false };
+  }
+  return b.syncRenamedStoreFromOrder({
+    id: store.id,
+    oldName,
+    newName,
+    author,
+  });
 }
 
 export function logOrderActivity(action: string, detail: string, amount: number | null = null, author?: string) {

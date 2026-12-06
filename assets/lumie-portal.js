@@ -517,9 +517,10 @@
     refreshHomeSummary();
     if (!$("backupModal").hidden) {
       renderLocalBackupsList();
+      renderCloudBackupsList();
     }
     if (res.ok && !res.localOnly) {
-      showToast("💾 전체 저장 & 실시간 클라우드 동기화 완료! 다른 컴퓨터에 즉시 반영됩니다.");
+      showToast("💾 전체 저장 · 실시간 동기화 & 백업 공간 자동 기록 완료!");
     } else if (res.ok && res.localOnly) {
       showToast("💾 이 컴퓨터에 안전 저장 완료! 다른 컴퓨터와 공유하려면 [클라우드 연결하기]를 눌러주세요.");
     } else {

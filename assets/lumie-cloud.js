@@ -483,8 +483,11 @@
       b?.syncStorePaymentsToPartnership?.();
     } catch {}
 
+    const saveDateStamp = formatDateBackupFilename(new Date(), false).replace(".json", "").replace("_", " ");
+    const saveCheckpointLabel = label || `${saveDateStamp} 전체 저장 (${getActiveAuthor()})`;
+
     if (createLocalCheckpoint) {
-      createLocalBackup(label || `수동 전체 저장 (${getActiveAuthor()})`);
+      createLocalBackup(saveCheckpointLabel);
     }
 
     if (!isConfigured()) {
@@ -543,11 +546,15 @@
         revision: nextRev,
       });
 
-      // 하루 첫 클라우드 저장 시 자동으로 클라우드 일일 안전 백업 1개 보관
+      // 수동 [전체 저장 & 동기화] 클릭 시 클라우드 백업 공간에도 시점별 백업 자동 기록!
       const today = getTodayLocal();
-      if (localStorage.getItem(DAILY_BACKUP_DATE_KEY) !== today) {
+      if (createLocalCheckpoint) {
         localStorage.setItem(DAILY_BACKUP_DATE_KEY, today);
-        createCloudBackup(`[자동 일일 백업] ${today}`, { silent: true }).catch(() => {});
+        await createCloudBackup(saveCheckpointLabel, { silent: true }).catch(() => {});
+      } else if (localStorage.getItem(DAILY_BACKUP_DATE_KEY) !== today) {
+        // 자동 동기화만 일어날 때는 하루 첫 저장 시 1회 자동 일일 백업 보관
+        localStorage.setItem(DAILY_BACKUP_DATE_KEY, today);
+        createCloudBackup(`${today} 자동 일일 백업`, { silent: true }).catch(() => {});
       }
 
       return { ok: true, localOnly: false, revision: nextRev, updatedBy: op };
@@ -631,7 +638,7 @@
     const cfg = getConfig();
     try {
       const res = await fetch(
-        `${cfg.url}/rest/v1/lumie_backups?select=id,label,created_by,created_at&room_id=eq.${encodeURIComponent(cfg.roomId)}&order=created_at.desc&limit=50`,
+        `${cfg.url}/rest/v1/lumie_backups?select=id,label,created_by,created_at&room_id=eq.${encodeURIComponent(cfg.roomId)}&order=created_at.desc&limit=60`,
         { headers: getHeaders(cfg) }
       );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

@@ -1541,7 +1541,7 @@ body.factory-viewer-portal .menu-card.card-factory {
   border: 1px solid var(--cream-border);
   border-radius: 14px;
   background: #ffffff;
-  max-height: 220px;
+  max-height: 340px;
   overflow-y: auto;
 }
 

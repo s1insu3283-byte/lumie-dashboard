@@ -26,11 +26,11 @@ if [ "$HTTP_CODE" != "200" ]; then
   exit 1
 fi
 
-RESULT=$(/usr/bin/python3 - "$TMP_JSON" "$ICLOUD_DIR" "$STATE_FILE" "$FORCE" <<'PY'
-import json, os, sys
+RESULT=$(/usr/bin/python3 - "$TMP_JSON" "$ICLOUD_DIR" "$STATE_FILE" "$FORCE" "$SUPABASE_URL" "$SUPABASE_KEY" "$ROOM_ID" <<'PY'
+import json, os, re, sys, urllib.request, urllib.parse
 from datetime import datetime
 
-tmp_json, icloud_dir, state_file, force_flag = sys.argv[1:5]
+tmp_json, icloud_dir, state_file, force_flag, sb_url, sb_key, room_id = sys.argv[1:8]
 
 with open(tmp_json, "r", encoding="utf-8") as f:
     rows = json.load(f)
@@ -78,7 +78,6 @@ with open(state_file, "w", encoding="utf-8") as sf:
     sf.write(rev)
 
 # 오래된 백업은 최신 60개만 유지 (날짜형 및 구형 파일명 모두 포함)
-import re
 date_pat = re.compile(r"^\d{4}-\d{2}-\d{2}_.*\.json$")
 files = sorted(
     [
@@ -94,6 +93,35 @@ for old in files[60:]:
         os.remove(os.path.join(icloud_dir, old))
     except Exception:
         pass
+
+# 대시보드 [☁️ 팀 공유 클라우드 백업 공간]에도 동일한 날짜·시각 이름으로 자동 통일 등록
+try:
+    cloud_label = filename.replace(".json", "").replace("_", " ") + " (아이클라우드 백업)"
+    headers = {"apikey": sb_key, "Content-Type": "application/json"}
+    check_url = (
+        f"{sb_url}/rest/v1/lumie_backups?select=id&room_id=eq.{urllib.parse.quote(room_id)}"
+        f"&label=eq.{urllib.parse.quote(cloud_label)}&limit=1"
+    )
+    req_chk = urllib.request.Request(check_url, headers=headers)
+    with urllib.request.urlopen(req_chk, timeout=10) as resp_chk:
+        existing = json.loads(resp_chk.read().decode("utf-8") or "[]")
+    if not existing:
+        body = json.dumps({
+            "room_id": room_id,
+            "label": cloud_label,
+            "created_by": updated_by,
+            "payload": payload,
+        }, ensure_ascii=False).encode("utf-8")
+        req_post = urllib.request.Request(
+            f"{sb_url}/rest/v1/lumie_backups",
+            data=body,
+            headers={**headers, "Prefer": "return=minimal"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req_post, timeout=15):
+            pass
+except Exception:
+    pass
 
 print(f"SAVED:{filename}:{updated_by}:{rev}")
 PY

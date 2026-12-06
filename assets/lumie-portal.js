@@ -23,8 +23,12 @@
     checklist: "6. 수출 체크리스트",
   };
 
+  const BACKUP_OWNER = "신인수";
+
   let activeModule = null;
   let pendingModuleAfterLogin = null;
+  let pendingActionAfterLogin = null;
+  let pinModalLockedAuthor = null;
   let pinTargetAuthor = B.getActiveAuthor();
   let toastTimer = null;
   const loadedFrames = {};
@@ -105,6 +109,22 @@
     const factoryLiveBar = $("factoryLiveBar");
     if (factoryLiveBar) {
       factoryLiveBar.hidden = !(isFactoryOnly && C && C.isConfigured());
+    }
+
+    // 백업 공간은 '신인수' 비밀번호 로그인 상태에서만 열람/복원 허용
+    const isBackupOwnerLoggedIn = sessionAuthor === BACKUP_OWNER;
+    const backupModalEl = $("backupModal");
+    if (backupModalEl && !backupModalEl.hidden && !isBackupOwnerLoggedIn) {
+      backupModalEl.hidden = true;
+    }
+    const homeBackupBtn = $("homeBackupBtn");
+    if (homeBackupBtn) {
+      homeBackupBtn.textContent = isBackupOwnerLoggedIn ? "🛡️ 백업 공간" : "🛡️ 백업 공간 🔒";
+      homeBackupBtn.title = "신인수 비밀번호 로그인 전용 · 백업 조회 및 데이터 복원";
+    }
+    const wsBackupBtn = $("wsBackupBtn");
+    if (wsBackupBtn) {
+      wsBackupBtn.title = "신인수 비밀번호 로그인 전용 · 백업 조회 및 복원";
     }
 
     document.querySelectorAll(".menu-card[data-module]").forEach((card) => {
@@ -263,6 +283,8 @@
 
   function updatePinAuthorBtns() {
     document.querySelectorAll("#pinAuthorGrid .pin-author-btn").forEach((btn) => {
+      const isLockedOut = Boolean(pinModalLockedAuthor && btn.dataset.pinAuthor !== pinModalLockedAuthor);
+      btn.disabled = isLockedOut;
       btn.classList.toggle("active", btn.dataset.pinAuthor === pinTargetAuthor);
     });
   }
@@ -279,20 +301,27 @@
     }
   }
 
-  function openPinLoginModal({ targetAuthor = B.getActiveAuthor(), moduleId = null } = {}) {
-    pinTargetAuthor = B.normalizeAuthor(targetAuthor);
+  function openPinLoginModal({
+    targetAuthor = B.getActiveAuthor(),
+    moduleId = null,
+    lockedAuthor = null,
+    customBadge = null,
+    customTitle = null,
+    customDesc = null,
+  } = {}) {
+    pinModalLockedAuthor = lockedAuthor || null;
+    pinTargetAuthor = B.normalizeAuthor(lockedAuthor || targetAuthor);
     const modTitle = moduleId ? MODULE_TITLES[moduleId] : null;
 
-    $("pinTargetModuleBadge").textContent = modTitle
-      ? `${modTitle} 입장 인증`
-      : "LUMIE 통합 작업자 인증";
-    $("pinLoginTitle").textContent = modTitle
-      ? `${modTitle} · 작업자 로그인`
-      : "작업자 선택 및 비밀번호 입력";
+    $("pinTargetModuleBadge").textContent =
+      customBadge || (modTitle ? `${modTitle} 입장 인증` : "LUMIE 통합 작업자 인증");
+    $("pinLoginTitle").textContent =
+      customTitle || (modTitle ? `${modTitle} · 작업자 로그인` : "작업자 선택 및 비밀번호 입력");
     $("pinLoginDesc").textContent =
-      pinTargetAuthor === B.FACTORY_VIEWER
+      customDesc ||
+      (pinTargetAuthor === B.FACTORY_VIEWER
         ? "'공장' 계정은 4번 공장 발주 대시보드의 디자인별 공장 작업내역만 열람할 수 있습니다 (수정 불가)."
-        : "본인 이름을 선택하고 4자리 비밀번호를 입력하면, 1~6번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.";
+        : "본인 이름을 선택하고 4자리 비밀번호를 입력하면, 1~6번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.");
 
     $("pinLoginInput").value = "";
     $("pinLoginError").hidden = true;
@@ -305,6 +334,9 @@
   function closePinLoginModal() {
     $("pinLoginModal").hidden = true;
     pendingModuleAfterLogin = null;
+    pendingActionAfterLogin = null;
+    pinModalLockedAuthor = null;
+    updatePinAuthorBtns();
   }
 
   function handlePinLoginSubmit(e) {
@@ -328,6 +360,7 @@
 
     const loggedInAuthor = B.loginAuthor(pinTargetAuthor);
     const nextMod = pendingModuleAfterLogin;
+    const nextAction = pendingActionAfterLogin;
     closePinLoginModal();
     refreshAuthUI();
     refreshHomeSummary();
@@ -340,6 +373,16 @@
         showToast("'공장(열람전용)'으로 로그인되었습니다.");
       }
       openModuleDirect("factory");
+      return;
+    }
+
+    if (nextAction === "backup") {
+      if (loggedInAuthor === BACKUP_OWNER) {
+        showToast(`'${loggedInAuthor}' 대표자 인증 완료! 백업 공간을 엽니다.`);
+        openBackupModal();
+      } else {
+        showToast("🛡️ 백업 공간은 '신인수' 비밀번호 로그인 후에만 이용할 수 있습니다.");
+      }
       return;
     }
 
@@ -699,8 +742,22 @@
   }
 
   function openBackupModal() {
-    if (B.isFactoryViewer(B.getSessionAuthor())) {
+    const sessionAuthor = B.getSessionAuthor();
+    if (B.isFactoryViewer(sessionAuthor)) {
       showToast("공장 열람 전용 계정은 백업 공간에 접근할 수 없습니다.");
+      return;
+    }
+    if (sessionAuthor !== BACKUP_OWNER) {
+      pendingModuleAfterLogin = null;
+      pendingActionAfterLogin = "backup";
+      openPinLoginModal({
+        targetAuthor: BACKUP_OWNER,
+        lockedAuthor: BACKUP_OWNER,
+        customBadge: "🛡️ 백업 공간 · 신인수 전용 인증",
+        customTitle: "신인수 비밀번호 입력",
+        customDesc:
+          "'백업 공간' 조회 및 데이터 되돌리기(복원)는 '신인수' 비밀번호로 로그인해야 이용할 수 있습니다.",
+      });
       return;
     }
     $("backupMemoInput").value = "";
@@ -1115,6 +1172,10 @@
 
     document.querySelectorAll("#pinAuthorGrid .pin-author-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (pinModalLockedAuthor && btn.dataset.pinAuthor !== pinModalLockedAuthor) {
+          showToast(`이 기능은 '${pinModalLockedAuthor}' 계정 비밀번호로만 입장할 수 있습니다.`);
+          return;
+        }
         pinTargetAuthor = btn.dataset.pinAuthor;
         updatePinAuthorBtns();
         $("pinLoginDesc").textContent =

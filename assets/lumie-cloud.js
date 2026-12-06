@@ -53,9 +53,16 @@
     return null;
   }
 
+  const BACKUP_OWNER = "신인수";
+
   function isFactoryViewer() {
     const b = getBridge();
     return Boolean(b && typeof b.isFactoryViewer === "function" && b.isFactoryViewer());
+  }
+
+  function isBackupOwner() {
+    const b = getBridge();
+    return Boolean(b && typeof b.getSessionAuthor === "function" && b.getSessionAuthor() === BACKUP_OWNER);
   }
 
   function getActiveAuthor() {
@@ -650,7 +657,7 @@
   }
 
   async function restoreCloudBackup(backupId) {
-    if (isFactoryViewer()) return { ok: false, error: "공장 계정은 복원할 수 없습니다." };
+    if (!isBackupOwner()) return { ok: false, error: "백업 복원은 '신인수' 비밀번호 로그인 후에만 가능합니다." };
     if (!isConfigured()) return { ok: false, error: "클라우드 미연결" };
     const cfg = getConfig();
     try {
@@ -678,7 +685,7 @@
   }
 
   async function deleteCloudBackup(backupId) {
-    if (isFactoryViewer() || !isConfigured()) return { ok: false };
+    if (!isBackupOwner() || !isConfigured()) return { ok: false, error: "백업 삭제는 '신인수' 비밀번호 로그인 후에만 가능합니다." };
     const cfg = getConfig();
     try {
       const res = await fetch(
@@ -720,7 +727,7 @@
   }
 
   async function restoreLocalBackup(backupId) {
-    if (isFactoryViewer()) return { ok: false, error: "공장 계정은 복원할 수 없습니다." };
+    if (!isBackupOwner()) return { ok: false, error: "백업 복원은 '신인수' 비밀번호 로그인 후에만 가능합니다." };
     const list = listLocalBackups();
     const target = list.find((x) => x.id === backupId);
     if (!target || !target.payload) return { ok: false, error: "해당 로컬 백업을 찾을 수 없습니다." };
@@ -735,7 +742,7 @@
   }
 
   function deleteLocalBackup(backupId) {
-    if (isFactoryViewer()) return;
+    if (!isBackupOwner()) return;
     const next = listLocalBackups().filter((x) => x.id !== backupId);
     safeWriteJson(LOCAL_BACKUPS_KEY, next);
   }
@@ -756,7 +763,7 @@
   }
 
   function downloadJsonBackup() {
-    if (isFactoryViewer()) return false;
+    if (!isBackupOwner()) return false;
     const snapshot = collectSnapshot();
     const filename = formatDateBackupFilename(new Date(), false);
     const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" });
@@ -774,8 +781,8 @@
 
   function restoreFromJsonFile(file) {
     return new Promise((resolve) => {
-      if (isFactoryViewer()) {
-        resolve({ ok: false, error: "공장 계정은 복원할 수 없습니다." });
+      if (!isBackupOwner()) {
+        resolve({ ok: false, error: "백업 복원은 '신인수' 비밀번호 로그인 후에만 가능합니다." });
         return;
       }
       const reader = new FileReader();
@@ -879,7 +886,7 @@
   }
 
   async function connectICloudFolder() {
-    if (isFactoryViewer()) return { ok: false, error: "공장 계정은 백업 폴더를 연결할 수 없습니다." };
+    if (!isBackupOwner()) return { ok: false, error: "아이클라우드 백업 설정은 '신인수' 비밀번호 로그인 후에만 가능합니다." };
     if (!isDirectoryPickerSupported()) {
       return {
         ok: false,
@@ -937,7 +944,7 @@
   }
 
   async function saveBackupToICloudFolder(label = "") {
-    if (isFactoryViewer()) return { ok: false, error: "공장 계정은 백업을 저장할 수 없습니다." };
+    if (!isBackupOwner()) return { ok: false, error: "아이클라우드 백업 저장은 '신인수' 비밀번호 로그인 후에만 가능합니다." };
     if (!isDirectoryPickerSupported()) {
       // Safari 등 폴백: 일반 JSON 다운로드
       const fn = downloadJsonBackup();
@@ -1012,7 +1019,7 @@
   }
 
   async function restoreFromICloudFile(filename) {
-    if (isFactoryViewer()) return { ok: false, error: "공장 계정은 복원할 수 없습니다." };
+    if (!isBackupOwner()) return { ok: false, error: "아이클라우드 복원은 '신인수' 비밀번호 로그인 후에만 가능합니다." };
     const handle = await getSavedICloudHandle();
     if (!handle) return { ok: false, error: "연결된 아이클라우드 폴더가 없습니다." };
     try {

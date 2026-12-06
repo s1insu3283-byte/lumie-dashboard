@@ -843,6 +843,13 @@ button, input, select {
   background: var(--cream-soft);
 }
 
+.pin-author-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  pointer-events: auto;
+  filter: grayscale(0.4);
+}
+
 .pin-author-btn.active {
   border-color: var(--terracotta);
   background: var(--peach-soft);

@@ -406,6 +406,185 @@ button, input, select {
   font-size: 12.5px;
 }
 
+/* 홍콩(빨간색) / 대만(파란색) 지역 필터 버튼 */
+.region-filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.region-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, color 0.14s, box-shadow 0.14s;
+}
+
+.region-btn-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.region-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.region-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.region-btn.region-hk {
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #dc2626;
+}
+
+.region-btn.region-hk:hover {
+  background: #fee2e2;
+}
+
+.region-btn.region-hk .region-dot {
+  background: #dc2626;
+}
+
+.region-btn.region-hk .region-count {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.region-btn.region-hk.active {
+  background: #dc2626;
+  border-color: #b91c1c;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.28);
+}
+
+.region-btn.region-hk.active .region-dot {
+  background: #ffffff;
+}
+
+.region-btn.region-hk.active .region-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.region-btn.region-tw {
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  color: #2563eb;
+}
+
+.region-btn.region-tw:hover {
+  background: #dbeafe;
+}
+
+.region-btn.region-tw .region-dot {
+  background: #2563eb;
+}
+
+.region-btn.region-tw .region-count {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.region-btn.region-tw.active {
+  background: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+}
+
+.region-btn.region-tw.active .region-dot {
+  background: #ffffff;
+}
+
+.region-btn.region-tw.active .region-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .region-btn.region-hk {
+  background: rgba(220, 38, 38, 0.15);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #f87171;
+}
+
+[data-theme="dark"] .region-btn.region-hk:hover {
+  background: rgba(220, 38, 38, 0.25);
+}
+
+[data-theme="dark"] .region-btn.region-hk .region-dot {
+  background: #ef4444;
+}
+
+[data-theme="dark"] .region-btn.region-hk .region-count {
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+}
+
+[data-theme="dark"] .region-btn.region-hk.active {
+  background: #dc2626;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .region-btn.region-hk.active .region-dot {
+  background: #ffffff;
+}
+
+[data-theme="dark"] .region-btn.region-hk.active .region-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .region-btn.region-tw {
+  background: rgba(37, 99, 235, 0.15);
+  border-color: rgba(59, 130, 246, 0.4);
+  color: #60a5fa;
+}
+
+[data-theme="dark"] .region-btn.region-tw:hover {
+  background: rgba(37, 99, 235, 0.25);
+}
+
+[data-theme="dark"] .region-btn.region-tw .region-dot {
+  background: #3b82f6;
+}
+
+[data-theme="dark"] .region-btn.region-tw .region-count {
+  background: rgba(59, 130, 246, 0.25);
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .region-btn.region-tw.active {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .region-btn.region-tw.active .region-dot {
+  background: #ffffff;
+}
+
+[data-theme="dark"] .region-btn.region-tw.active .region-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
 .sidebar-controls {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);
@@ -557,6 +736,103 @@ button, input, select {
   background: var(--accent);
   color: #ffffff;
   font-weight: 600;
+}
+
+.store-item.region-hk {
+  border-left: 3px solid #dc2626;
+}
+
+.store-item.region-hk:not(.active) {
+  color: #b91c1c;
+}
+
+.store-item.region-hk:not(.active):hover {
+  background: #fef2f2;
+}
+
+.store-item.region-hk.active {
+  border-left-color: #fca5a5;
+}
+
+.store-item.region-tw {
+  border-left: 3px solid #2563eb;
+}
+
+.store-item.region-tw:not(.active) {
+  color: #1d4ed8;
+}
+
+.store-item.region-tw:not(.active):hover {
+  background: #eff6ff;
+}
+
+.store-item.region-tw.active {
+  border-left-color: #93c5fd;
+}
+
+[data-theme="dark"] .store-item.region-hk:not(.active) {
+  color: #fca5a5;
+}
+
+[data-theme="dark"] .store-item.region-hk:not(.active):hover {
+  background: rgba(220, 38, 38, 0.16);
+}
+
+[data-theme="dark"] .store-item.region-tw:not(.active) {
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .store-item.region-tw:not(.active):hover {
+  background: rgba(37, 99, 235, 0.16);
+}
+
+.store-item-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.store-region-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.store-region-dot.hk {
+  background: #dc2626;
+}
+
+.store-region-dot.tw {
+  background: #2563eb;
+}
+
+.store-item.active .store-region-dot.hk {
+  background: #f87171;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.8);
+}
+
+.store-item.active .store-region-dot.tw {
+  background: #60a5fa;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.8);
+}
+
+.store-link-btn.region-hk {
+  color: #b91c1c;
+}
+
+.store-link-btn.region-tw {
+  color: #1d4ed8;
+}
+
+[data-theme="dark"] .store-link-btn.region-hk {
+  color: #fca5a5;
+}
+
+[data-theme="dark"] .store-link-btn.region-tw {
+  color: #93c5fd;
 }
 
 .store-item-info {

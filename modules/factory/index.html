@@ -54,6 +54,16 @@
         <span>🏭 디자인별 공장 발주</span>
         <span class="nav-pill" id="navTotalRemainPill">미작업 0</span>
       </button>
+      <div class="region-filter-row" role="group" aria-label="지역별 매장 필터">
+        <button id="regionFilterHkBtn" class="region-btn region-hk" type="button" data-action="toggle-region-filter" data-region="hk" aria-pressed="false" title="홍콩 매장만 보기 (다시 누르면 전 매장)">
+          <span class="region-btn-label"><span class="region-dot"></span><span>홍콩</span></span>
+          <span class="region-count" id="regionCountHk">0</span>
+        </button>
+        <button id="regionFilterTwBtn" class="region-btn region-tw" type="button" data-action="toggle-region-filter" data-region="tw" aria-pressed="false" title="대만 매장만 보기 (다시 누르면 전 매장)">
+          <span class="region-btn-label"><span class="region-dot"></span><span>대만</span></span>
+          <span class="region-count" id="regionCountTw">0</span>
+        </button>
+      </div>
       <div class="nav-btn-row">
         <button id="openAddOrderBtn" class="btn btn-primary" type="button" data-action="open-order-modal">
           + 주문 추가

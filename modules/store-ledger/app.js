@@ -375,6 +375,14 @@
   let currentView = "overview";
   let activeTab = "list";
   let entryMode = "normal";
+  let regionFilter = null; // null(전 매장) | 'hk'(홍콩) | 'tw'(대만)
+
+  function getStoreRegion(name) {
+    const cleaned = String(name || "").trim().replace(/^[\[\(\{【\s]+/, "");
+    if (cleaned.startsWith("홍콩")) return "hk";
+    if (cleaned.startsWith("대만")) return "tw";
+    return null;
+  }
   let pendingImportState = null;
   let lastSnapshotForUndo = null;
   let syncTimer = null;
@@ -709,6 +717,7 @@
     const q = filterText.trim().toLowerCase();
     return [...state.stores]
       .filter(s => {
+        if (regionFilter && getStoreRegion(s.name) !== regionFilter) return false;
         if (onlyUnpaid && calcStoreTotals(s).balance <= 0) return false;
         if (!q) return true;
         const hay = `${s.name} ${s.memo || ""} ${s.contact || ""}`.toLowerCase();
@@ -871,14 +880,45 @@
 
     document.getElementById("homeBtn").classList.toggle("active", currentView === "overview");
 
+    // 홍콩 / 대만 지역 필터 버튼 상태 및 자동 집계 카운트 갱신
+    let hkCount = 0;
+    let twCount = 0;
+    for (const s of state.stores) {
+      const r = getStoreRegion(s.name);
+      if (r === "hk") hkCount += 1;
+      else if (r === "tw") twCount += 1;
+    }
+    const hkBtn = document.getElementById("regionFilterHkBtn");
+    const twBtn = document.getElementById("regionFilterTwBtn");
+    const hkCountEl = document.getElementById("regionCountHk");
+    const twCountEl = document.getElementById("regionCountTw");
+    if (hkCountEl) hkCountEl.textContent = String(hkCount);
+    if (twCountEl) twCountEl.textContent = String(twCount);
+    if (hkBtn) {
+      hkBtn.classList.toggle("active", regionFilter === "hk");
+      hkBtn.setAttribute("aria-pressed", String(regionFilter === "hk"));
+    }
+    if (twBtn) {
+      twBtn.classList.toggle("active", regionFilter === "tw");
+      twBtn.setAttribute("aria-pressed", String(regionFilter === "tw"));
+    }
+
     const sorted = getSortedStores(searchVal, state.onlyUnpaid);
     const unpaidCount = state.stores.filter(s => calcStoreTotals(s).balance > 0).length;
-    document.getElementById("storeCountLabel").textContent =
-      `전체 ${state.stores.length}개 · 미수 ${unpaidCount}개`;
+    document.getElementById("storeCountLabel").textContent = regionFilter
+      ? `${regionFilter === "hk" ? "홍콩" : "대만"} ${sorted.length}개 / 전체 ${state.stores.length}개`
+      : `전체 ${state.stores.length}개 · 미수 ${unpaidCount}개`;
 
     const listEl = document.getElementById("sidebarStoreList");
     if (sorted.length === 0) {
-      listEl.innerHTML = `<div class="empty-state" style="padding:24px 10px;">조건에 맞는 매장이 없습니다.</div>`;
+      const emptyMsg = searchVal
+        ? "조건에 맞는 매장이 없습니다."
+        : regionFilter === "hk"
+        ? "홍콩 매장이 없습니다."
+        : regionFilter === "tw"
+        ? "대만 매장이 없습니다."
+        : "조건에 맞는 매장이 없습니다.";
+      listEl.innerHTML = `<div class="empty-state" style="padding:24px 10px;">${emptyMsg}</div>`;
       return;
     }
 
@@ -888,16 +928,22 @@
         const isActive = currentView === store.id;
         const pillCls = getBalancePillClass(balance);
         const balDisplay = balance === 0 ? "0" : formatNumber(balance);
+        const region = getStoreRegion(store.name);
+        const regionCls = region === "hk" ? "region-hk" : region === "tw" ? "region-tw" : "";
+        const dotHtml = region ? `<span class="store-region-dot ${region}" aria-hidden="true"></span>` : "";
         return `
           <button
             type="button"
-            class="store-item-btn ${isActive ? "active" : ""}"
+            class="store-item-btn ${regionCls} ${isActive ? "active" : ""}"
             data-action="select-store"
             data-store-id="${escapeHtml(store.id)}"
             role="listitem"
           >
             <span class="store-item-left">
-              <span class="store-item-name">${escapeHtml(store.name)}</span>
+              <span class="store-item-name-wrap">
+                ${dotHtml}
+                <span class="store-item-name">${escapeHtml(store.name)}</span>
+              </span>
               <span class="store-item-sub">${escapeHtml(store.memo || `거래 ${count}건`)}</span>
             </span>
             <span class="store-item-bal ${pillCls}">${balDisplay}</span>
@@ -1109,10 +1155,13 @@
         const displayShip = filteredActive ? period.ship : total.ship;
         const displayPay = filteredActive ? period.pay : total.pay;
         const balCls = getBalanceClass(total.balance);
+        const region = getStoreRegion(store.name);
+        const nameRegionCls = region === "hk" ? "store-name-hk" : region === "tw" ? "store-name-tw" : "";
+        const dotHtml = region ? `<span class="store-region-dot ${region}" aria-hidden="true"></span>` : "";
         return `
           <tr class="clickable" data-action="select-store" data-store-id="${escapeHtml(store.id)}">
             <td>
-              <div style="font-weight:700;">${escapeHtml(store.name)}</div>
+              <div class="${nameRegionCls}" style="font-weight:700;display:inline-flex;align-items:center;gap:6px;">${dotHtml}<span>${escapeHtml(store.name)}</span></div>
               ${store.contact ? `<div style="font-size:11.5px;color:var(--text-muted);">${escapeHtml(store.contact)}</div>` : ""}
             </td>
             <td style="color:var(--text-muted);">${escapeHtml(store.memo || "-")}</td>
@@ -1131,10 +1180,11 @@
         : `
           ${renderFilterBarHtml({ showKeyword: false })}
           ${
-            filteredActive || state.onlyUnpaid
+            filteredActive || state.onlyUnpaid || regionFilter
               ? `
                 <div class="period-banner">
                   <strong>
+                    ${regionFilter ? `${regionFilter === "hk" ? "홍콩" : "대만"} 매장만 표시 중 · ` : ""}
                     ${state.onlyUnpaid ? "미수금 보유 매장만 표시 중 · " : ""}
                     ${filteredActive ? `선택 기간 거래 ${filteredRecordsVisible.length}건` : `표시 매장 ${storeRowsData.length}개`}
                   </strong>
@@ -2331,6 +2381,14 @@
           closeMobileSidebar();
           renderAll();
           break;
+        case "toggle-region-filter": {
+          const targetRegion = actionEl.dataset.region;
+          if (targetRegion === "hk" || targetRegion === "tw") {
+            regionFilter = regionFilter === targetRegion ? null : targetRegion;
+            renderAll();
+          }
+          break;
+        }
         case "select-store":
           currentView = actionEl.dataset.storeId;
           activeTab = "records";

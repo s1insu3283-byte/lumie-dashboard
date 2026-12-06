@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Store, StoreOrder } from '../types/store';
 import { formatCurrency } from '../utils/calculator';
+import { getStoreRegion, RegionFilter } from '../utils/storeRegion';
 import lumieLogo from '../assets/lumie_logo.jpeg';
 
 type SortMode = 'ko-first' | 'en-first' | 'amount-desc' | 'recent';
@@ -63,6 +64,23 @@ export const StoreSidebar: React.FC<StoreSidebarProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyWithOrders, setOnlyWithOrders] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>('ko-first');
+  const [regionFilter, setRegionFilter] = useState<RegionFilter>(null);
+
+  const toggleRegionFilter = (region: 'hk' | 'tw') => {
+    setRegionFilter((prev) => (prev === region ? null : region));
+  };
+
+  // 지역별 매장 수 자동 집계 (이름 앞 '홍콩' / '대만')
+  const regionCounts = useMemo(() => {
+    let hk = 0;
+    let tw = 0;
+    stores.forEach((s) => {
+      const r = getStoreRegion(s.name);
+      if (r === 'hk') hk += 1;
+      else if (r === 'tw') tw += 1;
+    });
+    return { hk, tw };
+  }, [stores]);
 
   // 새 매장 추가 모달 상태
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -86,6 +104,7 @@ export const StoreSidebar: React.FC<StoreSidebarProps> = ({
   const filteredStores = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let list = stores.filter((s) => {
+      if (regionFilter && getStoreRegion(s.name) !== regionFilter) return false;
       if (q && !s.name.toLowerCase().includes(q)) return false;
       if (onlyWithOrders) {
         const st = storeStatsMap.get(s.id);
@@ -123,7 +142,7 @@ export const StoreSidebar: React.FC<StoreSidebarProps> = ({
     });
 
     return list;
-  }, [stores, searchQuery, onlyWithOrders, sortMode, storeStatsMap, recentStoreIds]);
+  }, [stores, regionFilter, searchQuery, onlyWithOrders, sortMode, storeStatsMap, recentStoreIds]);
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -232,6 +251,69 @@ export const StoreSidebar: React.FC<StoreSidebarProps> = ({
             </span>
           </button>
 
+          {/* 홍콩(빨간색) / 대만(파란색) 지역 필터 버튼 (미선택 시 전 매장 표시) */}
+          <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="지역별 매장 필터">
+            <button
+              type="button"
+              onClick={() => toggleRegionFilter('hk')}
+              aria-pressed={regionFilter === 'hk'}
+              title="홍콩 매장만 보기 (다시 누르면 전 매장)"
+              className={`flex items-center justify-between px-2.5 py-[7px] rounded-[6px] border text-[12.5px] font-bold transition-all cursor-pointer ${
+                regionFilter === 'hk'
+                  ? 'bg-[#dc2626] border-[#b91c1c] text-white shadow-[0_2px_8px_rgba(220,38,38,0.28)]'
+                  : 'bg-[#fef2f2] hover:bg-[#fee2e2] dark:bg-[#dc2626]/15 dark:hover:bg-[#dc2626]/25 border-[#fca5a5] dark:border-[#ef4444]/40 text-[#dc2626] dark:text-[#f87171]'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    regionFilter === 'hk' ? 'bg-white' : 'bg-[#dc2626] dark:bg-[#ef4444]'
+                  }`}
+                />
+                <span>홍콩</span>
+              </span>
+              <span
+                className={`text-[11px] font-bold px-1.5 py-[1px] rounded-full tabular-nums ${
+                  regionFilter === 'hk'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-[#fee2e2] dark:bg-[#ef4444]/25 text-[#b91c1c] dark:text-[#fca5a5]'
+                }`}
+              >
+                {regionCounts.hk}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleRegionFilter('tw')}
+              aria-pressed={regionFilter === 'tw'}
+              title="대만 매장만 보기 (다시 누르면 전 매장)"
+              className={`flex items-center justify-between px-2.5 py-[7px] rounded-[6px] border text-[12.5px] font-bold transition-all cursor-pointer ${
+                regionFilter === 'tw'
+                  ? 'bg-[#2563eb] border-[#1d4ed8] text-white shadow-[0_2px_8px_rgba(37,99,235,0.28)]'
+                  : 'bg-[#eff6ff] hover:bg-[#dbeafe] dark:bg-[#2563eb]/15 dark:hover:bg-[#2563eb]/25 border-[#93c5fd] dark:border-[#3b82f6]/40 text-[#2563eb] dark:text-[#60a5fa]'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    regionFilter === 'tw' ? 'bg-white' : 'bg-[#2563eb] dark:bg-[#3b82f6]'
+                  }`}
+                />
+                <span>대만</span>
+              </span>
+              <span
+                className={`text-[11px] font-bold px-1.5 py-[1px] rounded-full tabular-nums ${
+                  regionFilter === 'tw'
+                    ? 'bg-white/25 text-white'
+                    : 'bg-[#dbeafe] dark:bg-[#3b82f6]/25 text-[#1d4ed8] dark:text-[#93c5fd]'
+                }`}
+              >
+                {regionCounts.tw}
+              </span>
+            </button>
+          </div>
+
           <button
             type="button"
             onClick={() => setIsAddModalOpen(true)}
@@ -290,7 +372,9 @@ export const StoreSidebar: React.FC<StoreSidebarProps> = ({
 
           <div className="flex items-center justify-between gap-1.5">
             <span className="text-[11px] text-[#6b7280] dark:text-[#94a3b8] font-semibold">
-              {searchQuery || onlyWithOrders
+              {regionFilter
+                ? `${regionFilter === 'hk' ? '홍콩' : '대만'} ${filteredStores.length}개 / 전체 ${stores.length}개`
+                : searchQuery || onlyWithOrders
                 ? `검색 ${filteredStores.length}개 / 전체 ${stores.length}개`
                 : `전체 ${stores.length}개 매장`}
             </span>
@@ -308,7 +392,13 @@ export const StoreSidebar: React.FC<StoreSidebarProps> = ({
         <div className="flex-1 overflow-y-auto px-2.5 pt-2 pb-3.5 flex flex-col gap-1 custom-scrollbar" role="list">
           {filteredStores.length === 0 ? (
             <div className="py-10 px-3 text-center text-[12.5px] text-[#6b7280] dark:text-[#94a3b8]">
-              {searchQuery ? '일치하는 매장이 없습니다.' : '등록된 매장이 없습니다.'}
+              {searchQuery
+                ? '일치하는 매장이 없습니다.'
+                : regionFilter === 'hk'
+                ? '홍콩 매장이 없습니다.'
+                : regionFilter === 'tw'
+                ? '대만 매장이 없습니다.'
+                : '등록된 매장이 없습니다.'}
             </div>
           ) : (
             filteredStores.map((store) => {
@@ -320,6 +410,32 @@ export const StoreSidebar: React.FC<StoreSidebarProps> = ({
               };
               const isViewingDashboard = activeView === 'store' && activeStoreDashboardId === store.id;
               const isSelectedTarget = activeView === 'calculator' && selectedStoreId === store.id;
+              const region = getStoreRegion(store.name);
+
+              const regionBorderClass =
+                region === 'hk'
+                  ? isViewingDashboard
+                    ? 'border-l-[3px] border-l-[#fca5a5]'
+                    : 'border-l-[3px] border-l-[#dc2626]'
+                  : region === 'tw'
+                  ? isViewingDashboard
+                    ? 'border-l-[3px] border-l-[#93c5fd]'
+                    : 'border-l-[3px] border-l-[#2563eb]'
+                  : '';
+
+              const regionBgClass = isViewingDashboard
+                ? 'bg-[#1e293b] dark:bg-[#3b82f6] text-white font-semibold border-transparent'
+                : isSelectedTarget
+                ? region === 'hk'
+                  ? 'bg-[#fef2f2] dark:bg-[#dc2626]/20 text-[#b91c1c] dark:text-[#fca5a5] font-semibold border-[#fca5a5] dark:border-[#ef4444]/40'
+                  : region === 'tw'
+                  ? 'bg-[#eff6ff] dark:bg-[#2563eb]/20 text-[#1d4ed8] dark:text-[#93c5fd] font-semibold border-[#93c5fd] dark:border-[#3b82f6]/40'
+                  : 'bg-[#f3f4f6] dark:bg-[#263348] text-[#111827] dark:text-[#f8fafc] font-semibold border-[#d1d5db] dark:border-[#475569]'
+                : region === 'hk'
+                ? 'bg-transparent text-[#b91c1c] dark:text-[#fca5a5] border-transparent hover:bg-[#fef2f2] dark:hover:bg-[#dc2626]/15'
+                : region === 'tw'
+                ? 'bg-transparent text-[#1d4ed8] dark:text-[#93c5fd] border-transparent hover:bg-[#eff6ff] dark:hover:bg-[#2563eb]/15'
+                : 'bg-transparent text-[#111827] dark:text-[#f8fafc] border-transparent hover:bg-[#f3f4f6] dark:hover:bg-[#263348]';
 
               return (
                 <div
@@ -333,16 +449,32 @@ export const StoreSidebar: React.FC<StoreSidebarProps> = ({
                       onOpenStoreDashboard(store.id);
                       onCloseMobile();
                     }}
-                    className={`w-full text-left px-[11px] py-[9px] rounded-[6px] border transition-colors cursor-pointer flex items-center justify-between gap-2 text-[13px] ${
-                      isViewingDashboard
-                        ? 'bg-[#1e293b] dark:bg-[#3b82f6] text-white font-semibold border-transparent'
-                        : isSelectedTarget
-                        ? 'bg-[#f3f4f6] dark:bg-[#263348] text-[#111827] dark:text-[#f8fafc] font-semibold border-[#d1d5db] dark:border-[#475569]'
-                        : 'bg-transparent text-[#111827] dark:text-[#f8fafc] border-transparent hover:bg-[#f3f4f6] dark:hover:bg-[#263348]'
-                    }`}
+                    className={`w-full text-left px-[11px] py-[9px] rounded-[6px] border transition-colors cursor-pointer flex items-center justify-between gap-2 text-[13px] ${regionBgClass} ${regionBorderClass}`}
                   >
                     <div className="min-w-0 flex flex-col">
-                      <span className="truncate">{store.name}</span>
+                      <span className="truncate flex items-center gap-1.5 font-semibold">
+                        {region === 'hk' && (
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              isViewingDashboard
+                                ? 'bg-[#f87171] ring-1 ring-white/80'
+                                : 'bg-[#dc2626] dark:bg-[#ef4444]'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        )}
+                        {region === 'tw' && (
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              isViewingDashboard
+                                ? 'bg-[#60a5fa] ring-1 ring-white/80'
+                                : 'bg-[#2563eb] dark:bg-[#3b82f6]'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="truncate">{store.name}</span>
+                      </span>
                       <span
                         className={`text-[11px] truncate ${
                           isViewingDashboard
@@ -456,7 +588,7 @@ export const StoreSidebar: React.FC<StoreSidebarProps> = ({
                   type="text"
                   value={newStoreName}
                   onChange={(e) => setNewStoreName(e.target.value)}
-                  placeholder="예: 홍콩 센트럴점, 타이베이 신이점"
+                  placeholder="예: 홍콩 IHTI, 대만 타이베이점"
                   required
                   autoFocus
                   className="w-full px-2.5 py-2 text-[13px] rounded-[6px] border border-[#d1d5db] dark:border-[#475569] bg-white dark:bg-[#0f172a] text-[#111827] dark:text-[#f8fafc] outline-none focus:border-[#1e293b] dark:focus:border-[#3b82f6]"

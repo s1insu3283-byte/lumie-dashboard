@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Store, Garment, StoreOrder, ColorVariant } from '../types/store';
 import { formatCurrency } from '../utils/calculator';
 import { getColorTheme } from '../utils/colorTheme';
+import { getStoreRegion } from '../utils/storeRegion';
 import { GarmentIcon } from './GarmentIcon';
 import { getGarmentMeta } from '../utils/garmentType';
 import { useConfirm } from './ConfirmModal';
@@ -249,7 +250,15 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
                 <h2 className="text-[14px] font-bold text-[#111827] dark:text-[#f8fafc]">
                   발주 대상 거래처 (매장) 선택
                 </h2>
-                <span className="text-[12px] font-semibold text-[#2563eb] dark:text-[#60a5fa] bg-[#eef2ff] dark:bg-[#3b82f6]/15 px-2.5 py-0.5 rounded-full">
+                <span
+                  className={`text-[12px] font-semibold px-2.5 py-0.5 rounded-full ${
+                    activeStore && getStoreRegion(activeStore.name) === 'hk'
+                      ? 'text-[#dc2626] dark:text-[#fca5a5] bg-[#fef2f2] dark:bg-[#dc2626]/20'
+                      : activeStore && getStoreRegion(activeStore.name) === 'tw'
+                      ? 'text-[#2563eb] dark:text-[#93c5fd] bg-[#eff6ff] dark:bg-[#2563eb]/20'
+                      : 'text-[#2563eb] dark:text-[#60a5fa] bg-[#eef2ff] dark:bg-[#3b82f6]/15'
+                  }`}
+                >
                   선택: <strong className="font-bold">{activeStore ? activeStore.name : '미선택'}</strong>
                 </span>
               </div>
@@ -354,20 +363,39 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
           ) : (
             visibleStores.map((store) => {
               const isSelected = store.id === (activeStore ? activeStore.id : null);
+              const region = getStoreRegion(store.name);
+              const chipStyle = isSelected
+                ? region === 'hk'
+                  ? 'border-[#b91c1c] bg-[#dc2626] text-white'
+                  : region === 'tw'
+                  ? 'border-[#1d4ed8] bg-[#2563eb] text-white'
+                  : 'border-[#1e293b] dark:border-[#3b82f6] bg-[#1e293b] dark:bg-[#3b82f6] text-white'
+                : region === 'hk'
+                ? 'border-[#fca5a5] dark:border-[#ef4444]/40 bg-[#fef2f2] dark:bg-[#dc2626]/15 hover:bg-[#fee2e2] dark:hover:bg-[#dc2626]/25 text-[#b91c1c] dark:text-[#fca5a5]'
+                : region === 'tw'
+                ? 'border-[#93c5fd] dark:border-[#3b82f6]/40 bg-[#eff6ff] dark:bg-[#2563eb]/15 hover:bg-[#dbeafe] dark:hover:bg-[#2563eb]/25 text-[#1d4ed8] dark:text-[#93c5fd]'
+                : 'border-[#d1d5db] dark:border-[#475569] bg-[#f9fafb] dark:bg-[#162032] hover:bg-[#f3f4f6] dark:hover:bg-[#263348] text-[#111827] dark:text-[#f8fafc]';
               return (
                 <div
                   key={store.id}
-                  className={`inline-flex items-center rounded-[6px] border transition-colors overflow-hidden ${
-                    isSelected
-                      ? 'border-[#1e293b] dark:border-[#3b82f6] bg-[#1e293b] dark:bg-[#3b82f6] text-white'
-                      : 'border-[#d1d5db] dark:border-[#475569] bg-[#f9fafb] dark:bg-[#162032] hover:bg-[#f3f4f6] dark:hover:bg-[#263348] text-[#111827] dark:text-[#f8fafc]'
-                  }`}
+                  className={`inline-flex items-center rounded-[6px] border transition-colors overflow-hidden ${chipStyle}`}
                 >
                   <button
                     type="button"
                     onClick={() => onSelectStoreWithRecent(store.id)}
                     className="px-2.5 py-1.5 text-[12.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
                   >
+                    {region && (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          isSelected
+                            ? 'bg-white'
+                            : region === 'hk'
+                            ? 'bg-[#dc2626] dark:bg-[#ef4444]'
+                            : 'bg-[#2563eb] dark:bg-[#3b82f6]'
+                        }`}
+                      />
+                    )}
                     <span>{store.name}</span>
                     {isSelected && (
                       <span className="text-[10px] bg-white/20 px-1.5 rounded-full font-bold">

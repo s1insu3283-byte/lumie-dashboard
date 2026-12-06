@@ -53,8 +53,8 @@
           <span class="flow-step"><strong>③ 자금관리</strong> 날짜별 유보금 자동입금</span>
         </div>
 
-        <!-- 메인 화면: 저장 · 실시간 동기화 · 백업 공간 액션 바 (관리자 전용) -->
-        <div class="home-cloud-bar admin-only-el" id="homeCloudBar" aria-label="전체 저장 및 백업 공간">
+        <!-- 메인 화면: 저장 · 실시간 동기화 액션 바 (관리자 전용 · 백업 버튼은 로그인 후 신인수 전용 상단 바에만 표시) -->
+        <div class="home-cloud-bar admin-only-el" id="homeCloudBar" aria-label="전체 저장 및 실시간 동기화">
           <button type="button" id="homeCloudStatusBtn" class="cloud-status-pill" data-state="local" title="클릭하여 실시간 클라우드 동기화 설정 및 팀원 연결 링크 복사">
             <span class="cloud-dot" id="homeCloudDot"></span>
             <span id="homeCloudStatusText">로컬 저장 중 · 클라우드 연결</span>
@@ -65,9 +65,6 @@
             </button>
             <button type="button" id="homePullSyncBtn" class="cloud-action-btn btn-pull-sync" title="다른 지역·컴퓨터에서 저장한 최신 변경사항을 즉시 불러옵니다">
               🔄 최신 불러오기
-            </button>
-            <button type="button" id="homeBackupBtn" class="cloud-action-btn btn-backup-vault" title="클라우드 백업 · 브라우저 안전백업 · JSON 파일 백업 및 복원 공간">
-              🛡️ 백업 공간
             </button>
           </div>
         </div>
@@ -263,7 +260,7 @@
         <button type="button" id="wsPullSyncBtn" class="ws-icon-btn admin-only-el" title="다른 기기 최신 변경사항 즉시 불러오기">
           🔄
         </button>
-        <button type="button" id="wsBackupBtn" class="ws-icon-btn admin-only-el" title="안전 백업 공간 및 복원">
+        <button type="button" id="wsBackupBtn" class="ws-icon-btn" hidden title="신인수 전용 · 안전 백업 공간 및 복원">
           🛡️ <span class="hide-sm">백업</span>
         </button>
         <button type="button" id="wsAuthorBtn" class="ws-author-badge" title="클릭하여 작업자 전환 (비밀번호 입력)">

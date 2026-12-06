@@ -111,20 +111,16 @@
       factoryLiveBar.hidden = !(isFactoryOnly && C && C.isConfigured());
     }
 
-    // 백업 공간은 '신인수' 비밀번호 로그인 상태에서만 열람/복원 허용
+    // 백업 공간 버튼은 로그인해서 들어간 뒤 '신인수'일 때만 표시 및 열람/복원 허용
     const isBackupOwnerLoggedIn = sessionAuthor === BACKUP_OWNER;
     const backupModalEl = $("backupModal");
     if (backupModalEl && !backupModalEl.hidden && !isBackupOwnerLoggedIn) {
       backupModalEl.hidden = true;
     }
-    const homeBackupBtn = $("homeBackupBtn");
-    if (homeBackupBtn) {
-      homeBackupBtn.textContent = isBackupOwnerLoggedIn ? "🛡️ 백업 공간" : "🛡️ 백업 공간 🔒";
-      homeBackupBtn.title = "신인수 비밀번호 로그인 전용 · 백업 조회 및 데이터 복원";
-    }
     const wsBackupBtn = $("wsBackupBtn");
     if (wsBackupBtn) {
-      wsBackupBtn.title = "신인수 비밀번호 로그인 전용 · 백업 조회 및 복원";
+      wsBackupBtn.hidden = !isBackupOwnerLoggedIn;
+      wsBackupBtn.title = "신인수 전용 · 안전 백업 공간 및 복원";
     }
 
     document.querySelectorAll(".menu-card[data-module]").forEach((card) => {

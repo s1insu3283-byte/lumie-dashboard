@@ -1164,9 +1164,9 @@
         name: '김문철',
         share: 50,
         ratio: 0.5,
-        badgeBg: 'bg-indigo-50 text-indigo-700',
-        avatarBg: 'bg-indigo-100 text-indigo-700',
-        accentText: 'text-indigo-600'
+        badgeBg: 'bg-purple-50 text-purple-700',
+        avatarBg: 'bg-purple-100 text-purple-700',
+        accentText: 'text-purple-600'
       },
       {
         id: 'eun',
@@ -1245,9 +1245,49 @@
       return window.LumieBridge?.getActiveAuthor?.() || '신인수';
     }
 
+    // 분류별 고유 색상 팔레트
+    const EXPENSE_CATEGORY_STYLES = {
+      '공장 임가공비': { bg: '#fff7ed', text: '#c2410c', border: '#fed7aa', dot: '#ea580c' },
+      '원단 결제':     { bg: '#f0fdfa', text: '#0f766e', border: '#99f6e4', dot: '#0d9488' },
+      '부자제 결제':   { bg: '#f7fee7', text: '#4d7c0f', border: '#bef264', dot: '#65a30d' },
+      '항공비':        { bg: '#f0f9ff', text: '#0369a1', border: '#bae6fd', dot: '#0284c7' },
+      '숙박비':        { bg: '#fff1f2', text: '#be123c', border: '#fecdd3', dot: '#e11d48' },
+      '부식비':        { bg: '#fffbeb', text: '#b45309', border: '#fde68a', dot: '#d97706' },
+      '기타':          { bg: '#f1f5f9', text: '#475569', border: '#cbd5e1', dot: '#64748b' }
+    };
+
+    // 사람/결제구분별 고유 색상 팔레트 (신인수: 파랑, 김문철: 보라, 김은순: 초록, 회사 계좌: 슬레이트)
+    const PERSON_COLOR_STYLES = {
+      shin:    { bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe', dot: '#2563eb', titleColor: '#1d4ed8' },
+      moon:    { bg: '#f5f3ff', text: '#6d28d9', border: '#ddd6fe', dot: '#7c3aed', titleColor: '#6d28d9' },
+      eun:     { bg: '#ecfdf5', text: '#047857', border: '#a7f3d0', dot: '#059669', titleColor: '#047857' },
+      company: { bg: '#f1f5f9', text: '#334155', border: '#cbd5e1', dot: '#475569', titleColor: '#0f172a' }
+    };
+
+    function getPersonThemeByKeyOrName(keyOrName) {
+      const k = String(keyOrName || '').trim();
+      if (k === 'shin' || k === '신인수') return PERSON_COLOR_STYLES.shin;
+      if (k === 'moon' || k === '김문철' || k === '박문철') return PERSON_COLOR_STYLES.moon;
+      if (k === 'eun' || k === '김은순') return PERSON_COLOR_STYLES.eun;
+      return PERSON_COLOR_STYLES.company;
+    }
+
+    function renderCategoryBadge(category) {
+      const cat = String(category || '기타').trim();
+      const s = EXPENSE_CATEGORY_STYLES[cat] || EXPENSE_CATEGORY_STYLES['기타'];
+      return `<span class="inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full font-semibold whitespace-nowrap border" style="background:${s.bg};color:${s.text};border-color:${s.border};"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${s.dot};"></span>${escapeHtml(cat)}</span>`;
+    }
+
+    function renderPayerBadge(payer) {
+      const s = getPersonThemeByKeyOrName(payer);
+      const label = getPayerLabel(payer);
+      return `<span class="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-semibold whitespace-nowrap border" style="background:${s.bg};color:${s.text};border-color:${s.border};"><span class="w-2 h-2 rounded-full shrink-0" style="background:${s.dot};"></span>${escapeHtml(label)}</span>`;
+    }
+
     function renderAuthorChip(author) {
       const name = author || '신인수';
-      return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#fdf0e8] text-[#944c27] border border-[#f0cbb4] ml-1.5 align-middle">👤 ${escapeHtml(name)}</span>`;
+      const s = getPersonThemeByKeyOrName(name);
+      return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold border ml-1.5 align-middle" style="background:${s.bg};color:${s.text};border-color:${s.border};">👤 ${escapeHtml(name)}</span>`;
     }
 
     function updateOperatorBanner() {
@@ -2881,14 +2921,18 @@
           </tr>
         `;
       } else {
-        expenseTbody.innerHTML = filteredExpenses.map(exp => `
+        expenseTbody.innerHTML = filteredExpenses.map(exp => {
+          const payerTheme = getPersonThemeByKeyOrName(exp.payer);
+          return `
           <tr class="hover:bg-slate-50/70 transition">
             <td class="px-5 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(exp.date)}</td>
-            <td class="px-5 py-3.5">
-              <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">${escapeHtml(exp.category)}</span>
+            <td class="px-5 py-3.5 whitespace-nowrap">
+              ${renderCategoryBadge(exp.category)}
             </td>
-            <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(exp.title)}${renderAuthorChip(exp.author)}</td>
-            <td class="px-5 py-3.5 text-slate-600 whitespace-nowrap">${escapeHtml(getPayerLabel(exp.payer))}</td>
+            <td class="px-5 py-3.5 font-semibold" style="color:${payerTheme.titleColor};">
+              <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${payerTheme.dot};"></span><span>${escapeHtml(exp.title)}</span></span>${renderAuthorChip(exp.author)}
+            </td>
+            <td class="px-5 py-3.5 whitespace-nowrap">${renderPayerBadge(exp.payer)}</td>
             <td class="px-5 py-3.5 text-right font-semibold text-rose-600 tabular-nums whitespace-nowrap">${formatWon(exp.amount)}</td>
             <td class="px-5 py-3.5 text-center whitespace-nowrap">${renderAdvanceStatusCell(exp, settlementMap[exp.id], 'overview')}</td>
             <td class="px-5 py-3.5 text-center whitespace-nowrap">
@@ -2900,7 +2944,8 @@
               </button>
             </td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
       }
     }
 
@@ -2941,7 +2986,8 @@
           inAmount: 0,
           outAmount: amt,
           cashOut: isPersonal ? 0 : amt, // 개인 선지출은 실제 회사 통장에서 아직 안 나감
-          isPersonalAdvance: isPersonal
+          isPersonalAdvance: isPersonal,
+          payer: item.payer || 'company'
         });
       });
 
@@ -3121,15 +3167,19 @@
             ? `<span class="font-semibold text-rose-600 tabular-nums">-${formatWon(entry.cashOut)}</span>`
             : `<span class="text-slate-400">-</span>`;
 
+        const entryPayerTheme = entry.sourceType === 'expense' ? getPersonThemeByKeyOrName(entry.payer) : null;
         return `
           <tr class="hover:bg-slate-50/70 transition ${entry.autoSynced ? 'bg-emerald-50/30' : ''}">
             <td class="px-5 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(entry.date)}</td>
             <td class="px-5 py-3.5 whitespace-nowrap">${getTypeBadge(entry)}</td>
             <td class="px-5 py-3.5 whitespace-nowrap">
-              <div class="text-xs font-semibold text-slate-700">${escapeHtml(entry.category)}</div>
-              <div class="text-[11px] text-slate-400">${escapeHtml(entry.subLabel)}</div>
+              ${
+                entry.sourceType === 'expense'
+                  ? `<div>${renderCategoryBadge(entry.category)}</div><div class="text-[11px] font-semibold mt-1" style="color:${entryPayerTheme.text};">${escapeHtml(entry.subLabel)}</div>`
+                  : `<div class="text-xs font-semibold text-slate-700">${escapeHtml(entry.category)}</div><div class="text-[11px] text-slate-400">${escapeHtml(entry.subLabel)}</div>`
+              }
             </td>
-            <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(entry.title)}${renderAuthorChip(entry.author)}</td>
+            <td class="px-5 py-3.5 font-semibold" style="${entryPayerTheme ? `color:${entryPayerTheme.titleColor};` : 'color:#0f172a;'}">${escapeHtml(entry.title)}${renderAuthorChip(entry.author)}</td>
             <td class="px-5 py-3.5 text-right font-semibold text-emerald-600 tabular-nums whitespace-nowrap">
               ${entry.inAmount > 0 ? `+${formatWon(entry.inAmount)}` : '-'}
             </td>
@@ -3306,13 +3356,14 @@
           </tr>
         `;
       } else {
+        const partnerTheme = getPersonThemeByKeyOrName(partner.id);
         advTbody.innerHTML = myAdvances.map(exp => `
           <tr class="hover:bg-slate-50/70 transition">
             <td class="px-5 py-3.5 text-slate-600 tabular-nums whitespace-nowrap">${escapeHtml(exp.date)}</td>
-            <td class="px-5 py-3.5">
-              <span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">${escapeHtml(exp.category)}</span>
+            <td class="px-5 py-3.5 whitespace-nowrap">
+              ${renderCategoryBadge(exp.category)}
             </td>
-            <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(exp.title)}</td>
+            <td class="px-5 py-3.5 font-semibold" style="color:${partnerTheme.titleColor};">${escapeHtml(exp.title)}</td>
             <td class="px-5 py-3.5 text-right font-semibold text-amber-600 tabular-nums whitespace-nowrap">${formatWon(exp.amount)}</td>
             <td class="px-5 py-3.5 text-center whitespace-nowrap">${renderAdvanceStatusCell(exp, settlementMap[exp.id], 'partner')}</td>
             <td class="px-5 py-3.5 text-center whitespace-nowrap">

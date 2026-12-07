@@ -8,7 +8,7 @@
   const MODULE_PATHS = {
     order: "modules/order/index.html",
     "store-ledger": "modules/store-ledger/index.html",
-    partnership: "modules/partnership/index.html",
+    partnership: "modules/partnership/index.html?v=20261207c",
     factory: "modules/factory/index.html",
     strategy: "modules/strategy/index.html",
     checklist: "modules/checklist/index.html",

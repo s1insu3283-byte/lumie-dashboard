@@ -63,7 +63,7 @@
   }
 
   function isValidPin(pin) {
-    return /^\d{4}$/.test(String(pin ?? ""));
+    return /^[A-Za-z0-9]{4,20}$/.test(String(pin ?? ""));
   }
 
   // 결정론적 4자리 PIN 해시 (기존 저장된 비밀번호와 100% 호환)
@@ -179,10 +179,10 @@
       return { ok: false, error: "공장 열람 전용 계정은 비밀번호를 변경할 수 없습니다." };
     }
     const norm = normalizeAuthor(author);
-    if (!isValidPin(currentPin)) return { ok: false, error: "현재 비밀번호를 숫자 4자리로 입력해 주세요." };
+    if (!isValidPin(currentPin)) return { ok: false, error: "현재 비밀번호는 영문·숫자 4~20자리로 입력해 주세요." };
     if (!verifyPin(norm, currentPin)) return { ok: false, error: `'${norm}' 작업자의 현재 비밀번호가 맞지 않습니다.` };
-    if (!isValidPin(newPin)) return { ok: false, error: "새 비밀번호는 숫자 4자리여야 합니다." };
-    if (currentPin === newPin) return { ok: false, error: "현재 비밀번호와 다른 4자리 숫자를 입력해 주세요." };
+    if (!isValidPin(newPin)) return { ok: false, error: "새 비밀번호는 영문·숫자 4~20자리로 입력해 주세요." };
+    if (currentPin === newPin) return { ok: false, error: "현재 비밀번호와 다른 비밀번호를 입력해 주세요." };
 
     const pins = getPins();
     pins[norm] = hashPin(norm, newPin);
@@ -194,7 +194,7 @@
       safeWriteJson(KEYS.STORE_LEDGER, ledger);
     }
 
-    logActivity("portal", "비밀번호 변경", `${norm} 작업자 4자리 PIN 변경`, null, getActiveAuthor());
+    logActivity("portal", "비밀번호 변경", `${norm} 작업자 비밀번호 변경`, null, getActiveAuthor());
     broadcast({ type: "lumie:pins-updated" });
     return { ok: true };
   }

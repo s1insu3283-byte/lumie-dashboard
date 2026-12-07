@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>동업 자금 · 배당 · 지출 관리</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="../../assets/lumie-bridge.js?v=20261207c"></script>
+  <script src="../../assets/lumie-bridge.js"></script>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
@@ -524,7 +524,7 @@
             </div>
 
             <!-- 지출 등록 폼 -->
-            <form id="company-expense-form" onsubmit="addExpense(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[0.95fr_0.9fr_1.35fr_0.9fr_0.9fr_auto_auto] gap-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200/80 items-center">
+            <form onsubmit="addExpense(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
               <input
                 type="date"
                 id="expense-date"
@@ -546,7 +546,7 @@
               <input
                 type="text"
                 id="expense-title"
-                placeholder="지출 내용 (영수증 Ctrl+V 붙여넣기 가능)"
+                placeholder="지출 내용"
                 class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
                 required
               />
@@ -568,17 +568,9 @@
                 <option value="moon">김문철 선지출</option>
                 <option value="eun">김은순 선지출</option>
               </select>
-              <input
-                type="file"
-                id="expense-receipt-input"
-                accept="image/*,application/pdf"
-                class="hidden"
-                onchange="handleFormReceiptSelected('company', event)"
-              />
-              <div id="company-receipt-btn-wrap" class="flex items-center"></div>
               <button
                 type="submit"
-                class="text-sm px-4 py-2 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800 transition whitespace-nowrap"
+                class="text-sm px-4 py-2 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800 transition"
               >
                 지출 등록
               </button>
@@ -595,7 +587,6 @@
                   <th class="px-5 py-3 font-semibold">내용</th>
                   <th class="px-5 py-3 font-semibold">결제 구분</th>
                   <th class="px-5 py-3 font-semibold text-right">금액</th>
-                  <th class="px-4 py-3 font-semibold text-center">영수증</th>
                   <th class="px-5 py-3 font-semibold text-center">정산 상태</th>
                   <th class="px-5 py-3 font-semibold text-center">관리</th>
                 </tr>
@@ -914,7 +905,7 @@
               <span id="partner-advance-count" class="text-xs text-slate-500 tabular-nums">0건</span>
             </div>
 
-            <form id="partner-advance-form" onsubmit="addPartnerAdvance(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[0.95fr_0.9fr_1.4fr_0.95fr_auto_auto] gap-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200/80 items-center">
+            <form onsubmit="addPartnerAdvance(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
               <input
                 type="date"
                 id="partner-advance-date"
@@ -936,7 +927,7 @@
               <input
                 type="text"
                 id="partner-advance-title"
-                placeholder="선지출 내용 (영수증 Ctrl+V 붙여넣기 가능)"
+                placeholder="선지출 내용"
                 class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900"
                 required
               />
@@ -949,17 +940,9 @@
                 class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white tabular-nums focus:outline-none focus:ring-2 focus:ring-slate-900"
                 required
               />
-              <input
-                type="file"
-                id="partner-advance-receipt-input"
-                accept="image/*,application/pdf"
-                class="hidden"
-                onchange="handleFormReceiptSelected('partner', event)"
-              />
-              <div id="partner-receipt-btn-wrap" class="flex items-center"></div>
               <button
                 type="submit"
-                class="text-sm px-4 py-2 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800 transition whitespace-nowrap"
+                class="text-sm px-4 py-2 rounded-lg bg-slate-900 text-white font-medium hover:bg-slate-800 transition"
               >
                 선지출 등록
               </button>
@@ -974,7 +957,6 @@
                   <th class="px-5 py-3 font-semibold">분류</th>
                   <th class="px-5 py-3 font-semibold">내용</th>
                   <th class="px-5 py-3 font-semibold text-right">금액</th>
-                  <th class="px-4 py-3 font-semibold text-center">영수증</th>
                   <th class="px-5 py-3 font-semibold text-center">정산 상태</th>
                   <th class="px-5 py-3 font-semibold text-center">관리</th>
                 </tr>
@@ -1146,86 +1128,6 @@
     </div>
   </div>
 
-  <!-- 기존 등록 지출 항목 영수증 첨부/교체용 공용 파일 선택기 -->
-  <input
-    type="file"
-    id="row-receipt-input"
-    accept="image/*,application/pdf"
-    class="hidden"
-    onchange="handleRowReceiptSelected(event)"
-  />
-
-  <!-- 영수증 크게 보기 / 다운로드 / 교체 / 삭제 모달 -->
-  <div
-    id="receipt-modal"
-    onclick="handleReceiptBackdropClick(event)"
-    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-4"
-  >
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[92vh]">
-      <div class="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-3">
-        <div class="flex items-start gap-3 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
-            </svg>
-          </div>
-          <div class="min-w-0">
-            <h3 id="receipt-modal-title" class="text-base font-bold text-slate-900 truncate">영수증 확인</h3>
-            <p id="receipt-modal-subtitle" class="text-xs text-slate-500 mt-0.5 truncate"></p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onclick="closeReceiptModal()"
-          aria-label="닫기"
-          class="w-8 h-8 rounded-lg inline-flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition shrink-0"
-        >
-          ✕
-        </button>
-      </div>
-
-      <div id="receipt-modal-body" class="p-5 overflow-y-auto bg-slate-50/70 flex flex-col items-center justify-center min-h-[240px]"></div>
-
-      <div class="px-6 py-3.5 bg-white border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-        <div id="receipt-modal-left-actions" class="flex items-center gap-2">
-          <button
-            type="button"
-            id="receipt-replace-btn"
-            onclick="replaceCurrentModalReceipt()"
-            class="text-xs px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 transition"
-          >
-            영수증 교체
-          </button>
-          <button
-            type="button"
-            id="receipt-remove-btn"
-            onclick="removeCurrentModalReceipt()"
-            class="text-xs px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 font-semibold hover:bg-rose-100 transition"
-          >
-            영수증 삭제
-          </button>
-        </div>
-        <div class="flex items-center gap-2 ml-auto">
-          <button
-            type="button"
-            id="receipt-download-btn"
-            onclick="downloadCurrentModalReceipt()"
-            class="text-xs px-3.5 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition"
-          >
-            다운로드
-          </button>
-          <button
-            type="button"
-            onclick="closeReceiptModal()"
-            class="text-xs px-4 py-2 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800 transition"
-          >
-            닫기
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- 토스트 알림 -->
   <div
     id="toast"
@@ -1354,399 +1256,10 @@
     }
 
     function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (err) {
-        console.error('데이터 저장 실패:', err);
-        alert('저장 공간이 부족해 저장하지 못했습니다. 불필요한 오래된 영수증을 정리하거나 백업 후 다시 시도해 주세요.');
-        return false;
-      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       try {
         window.LumieBridge?.broadcast({ type: 'lumie:partnership-updated', reason: 'partnership-saved' });
       } catch {}
-      return true;
-    }
-
-    // ==================== 영수증 클립(첨부·압축·보기·관리) ====================
-    const pendingReceipts = {
-      company: null,
-      partner: null
-    };
-    let pendingRowReceiptExpenseId = null;
-    let activeReceiptModalState = null; // { mode: 'expense' | 'pending', expenseId?, formKey?, receipt }
-
-    const PAPERCLIP_SVG = `<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>`;
-
-    function formatFileSize(bytes) {
-      const b = Number(bytes) || 0;
-      if (b < 1024) return `${b}B`;
-      if (b < 1024 * 1024) return `${Math.round(b / 1024)}KB`;
-      return `${(b / (1024 * 1024)).toFixed(1)}MB`;
-    }
-
-    function readFileAsDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('파일을 읽지 못했습니다.'));
-        reader.readAsDataURL(file);
-      });
-    }
-
-    function compressImageDataUrl(dataUrl, maxDim, quality) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => {
-          let { width, height } = img;
-          if (width > maxDim || height > maxDim) {
-            if (width >= height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, width);
-          canvas.height = Math.max(1, height);
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL('image/jpeg', quality));
-        };
-        img.onerror = () => reject(new Error('이미지를 불러오지 못했습니다.'));
-        img.src = dataUrl;
-      });
-    }
-
-    async function processReceiptFile(file) {
-      if (!file) return null;
-      const fileType = file.type || '';
-      const rawName = file.name || `영수증_${getTodayString()}.jpg`;
-
-      if (fileType === 'application/pdf') {
-        if (file.size > 500 * 1024) {
-          alert('PDF 영수증은 500KB 이하만 첨부할 수 있습니다. 용량이 큰 경우 화면 캡처(이미지)로 첨부해 주세요.');
-          return null;
-        }
-        const dataUrl = await readFileAsDataUrl(file);
-        return {
-          dataUrl,
-          name: rawName,
-          type: 'application/pdf',
-          size: file.size,
-          attachedAt: new Date().toISOString()
-        };
-      }
-
-      if (!fileType.startsWith('image/')) {
-        alert('이미지 파일(JPG, PNG, HEIC 등) 또는 500KB 이하 PDF만 첨부할 수 있습니다.');
-        return null;
-      }
-
-      const rawDataUrl = await readFileAsDataUrl(file);
-      let compressed = await compressImageDataUrl(rawDataUrl, 1200, 0.74);
-      let approxBytes = Math.round((compressed.length * 3) / 4);
-      if (approxBytes > 320 * 1024) {
-        compressed = await compressImageDataUrl(rawDataUrl, 960, 0.6);
-        approxBytes = Math.round((compressed.length * 3) / 4);
-      }
-      const cleanName = rawName.replace(/\.[^.]+$/, '') + '.jpg';
-      return {
-        dataUrl: compressed,
-        name: cleanName,
-        type: 'image/jpeg',
-        size: approxBytes,
-        attachedAt: new Date().toISOString()
-      };
-    }
-
-    function renderFormReceiptButton(formKey) {
-      const wrapId = formKey === 'company' ? 'company-receipt-btn-wrap' : 'partner-receipt-btn-wrap';
-      const inputId = formKey === 'company' ? 'expense-receipt-input' : 'partner-advance-receipt-input';
-      const wrap = document.getElementById(wrapId);
-      if (!wrap) return;
-
-      const receipt = pendingReceipts[formKey];
-      if (!receipt) {
-        wrap.innerHTML = `
-          <button
-            type="button"
-            onclick="document.getElementById('${inputId}').click()"
-            title="영수증 사진/PDF 첨부 (입력칸에서 Ctrl+V 붙여넣기도 가능)"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 text-sm px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50/60 font-medium transition whitespace-nowrap"
-          >
-            ${PAPERCLIP_SVG}
-            <span>영수증</span>
-          </button>
-        `;
-        return;
-      }
-
-      const isPdf = receipt.type === 'application/pdf';
-      const thumbHtml = isPdf
-        ? `<span class="inline-flex items-center justify-center w-5 h-5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold shrink-0">PDF</span>`
-        : `<img src="${receipt.dataUrl}" alt="영수증" class="w-5 h-5 rounded object-cover border border-emerald-300 shrink-0" />`;
-
-      wrap.innerHTML = `
-        <div class="w-full sm:w-auto inline-flex items-center rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 overflow-hidden">
-          <button
-            type="button"
-            onclick="openPendingReceiptPreview('${formKey}')"
-            title="${escapeHtml(receipt.name)} (${formatFileSize(receipt.size)}) · 클릭해서 미리보기"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold hover:bg-emerald-100/70 transition whitespace-nowrap"
-          >
-            ${thumbHtml}
-            <span>첨부됨</span>
-          </button>
-          <button
-            type="button"
-            onclick="clearFormReceipt('${formKey}')"
-            title="첨부 영수증 제거"
-            aria-label="첨부 영수증 제거"
-            class="px-2 py-1.5 text-xs text-emerald-700 hover:text-rose-600 hover:bg-rose-50 transition border-l border-emerald-200"
-          >
-            ✕
-          </button>
-        </div>
-      `;
-    }
-
-    async function handleFormReceiptSelected(formKey, event) {
-      const file = event?.target?.files?.[0];
-      if (event?.target) event.target.value = '';
-      if (!file) return;
-      try {
-        const processed = await processReceiptFile(file);
-        if (!processed) return;
-        pendingReceipts[formKey] = processed;
-        renderFormReceiptButton(formKey);
-        showToast(`영수증이 클립되었습니다. (${processed.name}, ${formatFileSize(processed.size)})`);
-      } catch (err) {
-        console.error(err);
-        alert('영수증 처리 중 오류가 발생했습니다. 다른 이미지로 다시 시도해 주세요.');
-      }
-    }
-
-    function clearFormReceipt(formKey) {
-      pendingReceipts[formKey] = null;
-      const inputId = formKey === 'company' ? 'expense-receipt-input' : 'partner-advance-receipt-input';
-      const input = document.getElementById(inputId);
-      if (input) input.value = '';
-      renderFormReceiptButton(formKey);
-    }
-
-    function triggerRowReceiptUpload(expenseId) {
-      pendingRowReceiptExpenseId = expenseId;
-      const input = document.getElementById('row-receipt-input');
-      if (input) {
-        input.value = '';
-        input.click();
-      }
-    }
-
-    async function handleRowReceiptSelected(event) {
-      const file = event?.target?.files?.[0];
-      if (event?.target) event.target.value = '';
-      const expenseId = pendingRowReceiptExpenseId;
-      pendingRowReceiptExpenseId = null;
-      if (!file || !expenseId) return;
-
-      const target = state.expenses.find(exp => exp.id === expenseId);
-      if (!target) return;
-
-      try {
-        const processed = await processReceiptFile(file);
-        if (!processed) return;
-        const prevReceipt = target.receipt || null;
-        target.receipt = processed;
-        if (!saveState()) {
-          target.receipt = prevReceipt;
-          return;
-        }
-        const op = getActiveOperator();
-        window.LumieBridge?.logActivity(
-          'partnership',
-          prevReceipt ? '영수증 교체' : '영수증 첨부',
-          `[${target.category}] ${target.title} (${processed.name})`,
-          null,
-          op
-        );
-        renderCurrentPage();
-        if (activeReceiptModalState && activeReceiptModalState.mode === 'expense' && activeReceiptModalState.expenseId === expenseId) {
-          openExpenseReceiptModal(expenseId);
-        }
-        showToast(prevReceipt ? '영수증이 새 파일로 교체되었습니다.' : '영수증이 지출 내역에 클립되었습니다.');
-      } catch (err) {
-        console.error(err);
-        alert('영수증 첨부 중 오류가 발생했습니다.');
-      }
-    }
-
-    function renderExpenseReceiptCell(exp) {
-      if (exp.receipt && exp.receipt.dataUrl) {
-        const isPdf = exp.receipt.type === 'application/pdf';
-        const thumb = isPdf
-          ? `<span class="inline-flex items-center justify-center w-5 h-5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold shrink-0">PDF</span>`
-          : `<img src="${exp.receipt.dataUrl}" alt="영수증" class="w-5 h-5 rounded object-cover border border-blue-200 shrink-0" />`;
-        return `
-          <button
-            type="button"
-            onclick="openExpenseReceiptModal('${exp.id}')"
-            title="${escapeHtml(exp.receipt.name || '영수증')} · 클릭해서 크게 보기"
-            class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold transition"
-          >
-            ${thumb}
-            <span>보기</span>
-          </button>
-        `;
-      }
-      return `
-        <button
-          type="button"
-          onclick="triggerRowReceiptUpload('${exp.id}')"
-          title="영수증 파일/사진 첨부"
-          class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-50 hover:bg-blue-50 text-slate-400 hover:text-blue-600 border border-slate-200 hover:border-blue-200 text-[11px] font-medium transition"
-        >
-          ${PAPERCLIP_SVG}
-          <span>첨부</span>
-        </button>
-      `;
-    }
-
-    function renderReceiptModalContent(receipt, title, subtitle, isSavedExpense) {
-      const modal = document.getElementById('receipt-modal');
-      const titleEl = document.getElementById('receipt-modal-title');
-      const subEl = document.getElementById('receipt-modal-subtitle');
-      const bodyEl = document.getElementById('receipt-modal-body');
-      const leftActions = document.getElementById('receipt-modal-left-actions');
-
-      titleEl.textContent = title;
-      subEl.textContent = subtitle;
-      leftActions.classList.toggle('hidden', !isSavedExpense);
-
-      const isPdf = receipt.type === 'application/pdf';
-      const metaBar = `
-        <div class="mt-3 flex items-center justify-center gap-2 text-xs text-slate-500">
-          <span class="font-medium text-slate-700">${escapeHtml(receipt.name || '영수증')}</span>
-          <span>·</span>
-          <span>${formatFileSize(receipt.size)}</span>
-        </div>
-      `;
-
-      if (isPdf) {
-        bodyEl.innerHTML = `
-          <iframe src="${receipt.dataUrl}" class="w-full h-[60vh] rounded-lg border border-slate-200 bg-white" title="영수증 PDF"></iframe>
-          ${metaBar}
-        `;
-      } else {
-        bodyEl.innerHTML = `
-          <a href="${receipt.dataUrl}" target="_blank" rel="noopener noreferrer" title="새 창에서 원본 크기로 보기" class="block">
-            <img src="${receipt.dataUrl}" alt="첨부 영수증" class="max-h-[62vh] max-w-full object-contain rounded-xl border border-slate-200 shadow-sm bg-white" />
-          </a>
-          ${metaBar}
-        `;
-      }
-
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function openExpenseReceiptModal(expenseId) {
-      const exp = state.expenses.find(e => e.id === expenseId);
-      if (!exp || !exp.receipt || !exp.receipt.dataUrl) return;
-      activeReceiptModalState = { mode: 'expense', expenseId, receipt: exp.receipt };
-      const title = `[${exp.category}] ${exp.title}`;
-      const subtitle = `${exp.date} · ${getPayerLabel(exp.payer)} · ${formatWon(exp.amount)}`;
-      renderReceiptModalContent(exp.receipt, title, subtitle, true);
-    }
-
-    function openPendingReceiptPreview(formKey) {
-      const receipt = pendingReceipts[formKey];
-      if (!receipt || !receipt.dataUrl) return;
-      activeReceiptModalState = { mode: 'pending', formKey, receipt };
-      const label = formKey === 'company' ? '회사 지출 (등록 전 미리보기)' : '개인 선지출 (등록 전 미리보기)';
-      renderReceiptModalContent(receipt, '영수증 미리보기', label, false);
-    }
-
-    function closeReceiptModal() {
-      const modal = document.getElementById('receipt-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-      activeReceiptModalState = null;
-    }
-
-    function handleReceiptBackdropClick(event) {
-      if (event.target && event.target.id === 'receipt-modal') {
-        closeReceiptModal();
-      }
-    }
-
-    function replaceCurrentModalReceipt() {
-      if (!activeReceiptModalState || activeReceiptModalState.mode !== 'expense') return;
-      triggerRowReceiptUpload(activeReceiptModalState.expenseId);
-    }
-
-    async function removeCurrentModalReceipt() {
-      if (!activeReceiptModalState || activeReceiptModalState.mode !== 'expense') return;
-      const expenseId = activeReceiptModalState.expenseId;
-      const target = state.expenses.find(e => e.id === expenseId);
-      if (!target || !target.receipt) return;
-
-      closeReceiptModal();
-      const ok = await openConfirmModal({
-        title: '첨부된 영수증을 삭제할까요?',
-        subtitle: '지출 내역은 그대로 유지되고 첨부된 영수증 파일만 삭제됩니다.',
-        details: [
-          { label: '지출 내역', value: `[${target.category}] ${target.title}` },
-          { label: '영수증 파일', value: target.receipt.name || '영수증' }
-        ],
-        confirmText: '영수증 삭제',
-        variant: 'danger'
-      });
-      if (!ok) return;
-
-      target.receipt = null;
-      saveState();
-      window.LumieBridge?.logActivity('partnership', '영수증 삭제', `[${target.category}] ${target.title}`, null, getActiveOperator());
-      renderCurrentPage();
-      showToast('첨부된 영수증이 삭제되었습니다.');
-    }
-
-    function downloadCurrentModalReceipt() {
-      if (!activeReceiptModalState || !activeReceiptModalState.receipt) return;
-      const r = activeReceiptModalState.receipt;
-      const a = document.createElement('a');
-      a.href = r.dataUrl;
-      a.download = r.name || `영수증_${getTodayString()}.jpg`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-    }
-
-    async function handleFormReceiptPaste(formKey, event) {
-      const items = event.clipboardData?.items;
-      if (!items) return;
-      for (const item of items) {
-        if (item.type && item.type.startsWith('image/')) {
-          const file = item.getAsFile();
-          if (file) {
-            event.preventDefault();
-            try {
-              const processed = await processReceiptFile(file);
-              if (!processed) return;
-              pendingReceipts[formKey] = processed;
-              renderFormReceiptButton(formKey);
-              showToast(`클립보드 이미지가 영수증으로 클립되었습니다. (${formatFileSize(processed.size)})`);
-            } catch (err) {
-              console.error(err);
-            }
-            return;
-          }
-        }
-      }
     }
 
     function generateId(prefix) {
@@ -2830,7 +2343,6 @@
       }
 
       const op = getActiveOperator();
-      const attachedReceipt = pendingReceipts.company;
       const ok = await openConfirmModal({
         title: '회사 지출을 등록할까요?',
         subtitle: '금액과 결제 구분(회사 계좌 / 개인 선지출)을 다시 확인해 주세요.',
@@ -2841,33 +2353,26 @@
           { label: '날짜', value: date },
           { label: '분류', value: category },
           { label: '지출 내용', value: title },
-          { label: '결제 구분', value: getPayerLabel(payer) },
-          { label: '영수증', value: attachedReceipt ? `📎 첨부됨 (${attachedReceipt.name})` : '미첨부' }
+          { label: '결제 구분', value: getPayerLabel(payer) }
         ],
         confirmText: '지출 등록하기'
       });
       if (!ok) return;
 
-      const newExpense = {
+      state.expenses.unshift({
         id: generateId('exp'),
         date,
         category,
         title,
         amount,
         payer,
-        author: op,
-        receipt: attachedReceipt || null
-      };
-      state.expenses.unshift(newExpense);
+        author: op
+      });
 
-      if (!saveState()) {
-        state.expenses.shift();
-        return;
-      }
-      window.LumieBridge?.logActivity('partnership', '회사 지출 등록', `[${category}] ${title} (${getPayerLabel(payer)})${attachedReceipt ? ' · 영수증 첨부' : ''}`, -amount, op);
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '회사 지출 등록', `[${category}] ${title} (${getPayerLabel(payer)})`, -amount, op);
       document.getElementById('expense-title').value = '';
       document.getElementById('expense-amount').value = '';
-      clearFormReceipt('company');
       renderCurrentPage();
       showToast(`회사 지출이 등록되었습니다. (작업자: ${op})`);
     }
@@ -2919,7 +2424,6 @@
         return;
       }
 
-      const attachedReceipt = pendingReceipts.partner;
       const ok = await openConfirmModal({
         title: `${partner.name} 개인 선지출을 등록할까요?`,
         subtitle: '회사 전체 지출 내역 및 미정산 잔액에 자동 반영됩니다.',
@@ -2930,33 +2434,26 @@
           { label: '날짜', value: date },
           { label: '선지출 동업자', value: partner.name },
           { label: '분류', value: category },
-          { label: '선지출 내용', value: title },
-          { label: '영수증', value: attachedReceipt ? `📎 첨부됨 (${attachedReceipt.name})` : '미첨부' }
+          { label: '선지출 내용', value: title }
         ],
         confirmText: '선지출 등록하기'
       });
       if (!ok) return;
 
-      const newExpense = {
+      state.expenses.unshift({
         id: generateId('exp'),
         date,
         category,
         title,
         amount,
         payer: currentPage,
-        author: op,
-        receipt: attachedReceipt || null
-      };
-      state.expenses.unshift(newExpense);
+        author: op
+      });
 
-      if (!saveState()) {
-        state.expenses.shift();
-        return;
-      }
-      window.LumieBridge?.logActivity('partnership', '개인 선지출 등록', `${partner.name} · [${category}] ${title}${attachedReceipt ? ' · 영수증 첨부' : ''}`, -amount, op);
+      saveState();
+      window.LumieBridge?.logActivity('partnership', '개인 선지출 등록', `${partner.name} · [${category}] ${title}`, -amount, op);
       document.getElementById('partner-advance-title').value = '';
       document.getElementById('partner-advance-amount').value = '';
-      clearFormReceipt('partner');
       renderPartnerPage();
       showToast(`선지출이 등록되어 회사 지출에도 반영되었습니다. (작업자: ${op})`);
     }
@@ -3378,7 +2875,7 @@
       if (filteredExpenses.length === 0) {
         expenseTbody.innerHTML = `
           <tr>
-            <td colspan="8" class="px-5 py-10 text-center text-sm text-slate-400">
+            <td colspan="7" class="px-5 py-10 text-center text-sm text-slate-400">
               조건에 맞는 회사 지출 내역이 없습니다.
             </td>
           </tr>
@@ -3393,7 +2890,6 @@
             <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(exp.title)}${renderAuthorChip(exp.author)}</td>
             <td class="px-5 py-3.5 text-slate-600 whitespace-nowrap">${escapeHtml(getPayerLabel(exp.payer))}</td>
             <td class="px-5 py-3.5 text-right font-semibold text-rose-600 tabular-nums whitespace-nowrap">${formatWon(exp.amount)}</td>
-            <td class="px-4 py-3.5 text-center whitespace-nowrap">${renderExpenseReceiptCell(exp)}</td>
             <td class="px-5 py-3.5 text-center whitespace-nowrap">${renderAdvanceStatusCell(exp, settlementMap[exp.id], 'overview')}</td>
             <td class="px-5 py-3.5 text-center whitespace-nowrap">
               <button
@@ -3445,8 +2941,7 @@
           inAmount: 0,
           outAmount: amt,
           cashOut: isPersonal ? 0 : amt, // 개인 선지출은 실제 회사 통장에서 아직 안 나감
-          isPersonalAdvance: isPersonal,
-          receipt: item.receipt || null
+          isPersonalAdvance: isPersonal
         });
       });
 
@@ -3634,13 +3129,7 @@
               <div class="text-xs font-semibold text-slate-700">${escapeHtml(entry.category)}</div>
               <div class="text-[11px] text-slate-400">${escapeHtml(entry.subLabel)}</div>
             </td>
-            <td class="px-5 py-3.5 font-medium text-slate-900">
-              <span>${escapeHtml(entry.title)}</span>${renderAuthorChip(entry.author)}${
-                entry.sourceType === 'expense' && entry.receipt && entry.receipt.dataUrl
-                  ? `<button type="button" onclick="openExpenseReceiptModal('${entry.id}')" title="첨부 영수증 보기" class="inline-flex items-center gap-1 ml-1.5 px-1.5 py-0.5 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-semibold align-middle transition">📎 영수증</button>`
-                  : ''
-              }
-            </td>
+            <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(entry.title)}${renderAuthorChip(entry.author)}</td>
             <td class="px-5 py-3.5 text-right font-semibold text-emerald-600 tabular-nums whitespace-nowrap">
               ${entry.inAmount > 0 ? `+${formatWon(entry.inAmount)}` : '-'}
             </td>
@@ -3811,7 +3300,7 @@
       if (myAdvances.length === 0) {
         advTbody.innerHTML = `
           <tr>
-            <td colspan="7" class="px-5 py-10 text-center text-sm text-slate-400">
+            <td colspan="6" class="px-5 py-10 text-center text-sm text-slate-400">
               등록된 개인 선지출 내역이 없습니다.
             </td>
           </tr>
@@ -3825,7 +3314,6 @@
             </td>
             <td class="px-5 py-3.5 font-medium text-slate-900">${escapeHtml(exp.title)}</td>
             <td class="px-5 py-3.5 text-right font-semibold text-amber-600 tabular-nums whitespace-nowrap">${formatWon(exp.amount)}</td>
-            <td class="px-4 py-3.5 text-center whitespace-nowrap">${renderExpenseReceiptCell(exp)}</td>
             <td class="px-5 py-3.5 text-center whitespace-nowrap">${renderAdvanceStatusCell(exp, settlementMap[exp.id], 'partner')}</td>
             <td class="px-5 py-3.5 text-center whitespace-nowrap">
               <button
@@ -4063,21 +3551,6 @@
       document.getElementById('personal-date').value = today;
 
       populateCategorySelects();
-      renderFormReceiptButton('company');
-      renderFormReceiptButton('partner');
-
-      document.getElementById('company-expense-form')?.addEventListener('paste', (e) => {
-        handleFormReceiptPaste('company', e);
-      });
-      document.getElementById('partner-advance-form')?.addEventListener('paste', (e) => {
-        handleFormReceiptPaste('partner', e);
-      });
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && activeReceiptModalState) {
-          closeReceiptModal();
-        }
-      });
-
       syncAndReloadPartnership();
 
       window.addEventListener('message', (e) => {

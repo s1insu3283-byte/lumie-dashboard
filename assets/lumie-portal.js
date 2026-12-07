@@ -8,7 +8,7 @@
   const MODULE_PATHS = {
     order: "modules/order/index.html",
     "store-ledger": "modules/store-ledger/index.html",
-    partnership: "modules/partnership/index.html?v=20261207c",
+    partnership: "modules/partnership/index.html?v=20261207d",
     factory: "modules/factory/index.html",
     strategy: "modules/strategy/index.html",
     checklist: "modules/checklist/index.html",
@@ -268,13 +268,10 @@
   }
 
   // ──────────────────────────────
-  // 통합 PIN 로그인 모달 (작업자 4명)
+  // 통합 비밀번호 로그인 모달 (작업자 4명 · 영문/숫자 4~20자)
   // ──────────────────────────────
   function updatePinDots() {
-    const len = $("pinLoginInput").value.length;
-    document.querySelectorAll("#pinDots .pin-dot").forEach((dot, idx) => {
-      dot.classList.toggle("filled", idx < len);
-    });
+    // 영문·숫자 가변 길이(4~20자) 비밀번호 전환으로 4자리 고정 점 미사용
   }
 
   function updatePinAuthorBtns() {
@@ -290,10 +287,12 @@
     err.textContent = msg;
     err.hidden = false;
     if (shake) {
-      const dots = $("pinDots");
-      dots.classList.remove("shake");
-      void dots.offsetWidth;
-      dots.classList.add("shake");
+      const wrap = $("pinInputWrap");
+      if (wrap) {
+        wrap.classList.remove("shake");
+        void wrap.offsetWidth;
+        wrap.classList.add("shake");
+      }
     }
   }
 
@@ -317,14 +316,18 @@
       customDesc ||
       (pinTargetAuthor === B.FACTORY_VIEWER
         ? "'공장' 계정은 4번 공장 발주 대시보드의 디자인별 공장 작업내역만 열람할 수 있습니다 (수정 불가)."
-        : "본인 이름을 선택하고 4자리 비밀번호를 입력하면, 1~6번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.");
+        : "본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력하면, 1~6번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.");
 
-    $("pinLoginInput").value = "";
+    const loginInput = $("pinLoginInput");
+    loginInput.value = "";
+    loginInput.type = "password";
+    const visBtn = $("pinLoginToggleVisBtn");
+    if (visBtn) visBtn.textContent = "👁️";
     $("pinLoginError").hidden = true;
     updatePinAuthorBtns();
     updatePinDots();
     $("pinLoginModal").hidden = false;
-    setTimeout(() => $("pinLoginInput").focus(), 40);
+    setTimeout(() => loginInput.focus(), 40);
   }
 
   function closePinLoginModal() {
@@ -341,7 +344,7 @@
     const pin = input.value.trim();
 
     if (!B.isValidPin(pin)) {
-      showPinError("pinLoginError", "비밀번호는 숫자 4자리로 입력해 주세요.", true);
+      showPinError("pinLoginError", "비밀번호는 영문·숫자 4~20자리로 입력해 주세요.", true);
       input.focus();
       return;
     }
@@ -402,6 +405,11 @@
     $("pinCurrentInput").value = "";
     $("pinNewInput").value = "";
     $("pinConfirmInput").value = "";
+    $("pinCurrentInput").type = "password";
+    $("pinNewInput").type = "password";
+    $("pinConfirmInput").type = "password";
+    const showToggle = $("pinChangeShowToggle");
+    if (showToggle) showToggle.checked = false;
     $("pinChangeError").hidden = true;
     $("pinChangeModal").hidden = false;
     setTimeout(() => $("pinCurrentInput").focus(), 40);
@@ -1177,7 +1185,7 @@
         $("pinLoginDesc").textContent =
           pinTargetAuthor === B.FACTORY_VIEWER
             ? "'공장' 계정은 4번 공장 발주 대시보드의 디자인별 공장 작업내역만 열람할 수 있습니다 (수정 불가)."
-            : "본인 이름을 선택하고 4자리 비밀번호를 입력하면, 1~6번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.";
+            : "본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력하면, 1~6번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.";
         $("pinLoginError").hidden = true;
         $("pinLoginInput").value = "";
         updatePinDots();
@@ -1186,32 +1194,33 @@
     });
 
     $("pinLoginInput").addEventListener("input", (e) => {
-      e.target.value = e.target.value.replace(/[^0-9]/g, "").slice(0, 4);
+      e.target.value = e.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
       $("pinLoginError").hidden = true;
       updatePinDots();
     });
 
-    $("pinKeypad").addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-key]");
-      if (!btn) return;
-      const key = btn.dataset.key;
+    $("pinLoginToggleVisBtn")?.addEventListener("click", () => {
       const input = $("pinLoginInput");
-      $("pinLoginError").hidden = true;
-      if (key === "clear") {
-        input.value = "";
-      } else if (key === "back") {
-        input.value = input.value.slice(0, -1);
-      } else if (input.value.length < 4) {
-        input.value += key;
-      }
-      updatePinDots();
-      if (input.value.length === 4) {
-        setTimeout(() => {
-          if ($("pinLoginInput").value.length === 4 && !$("pinLoginModal").hidden) {
-            $("pinLoginForm").requestSubmit();
-          }
-        }, 90);
-      }
+      const btn = $("pinLoginToggleVisBtn");
+      const isHidden = input.type === "password";
+      input.type = isHidden ? "text" : "password";
+      btn.textContent = isHidden ? "🙈" : "👁️";
+      input.focus();
+    });
+
+    ["pinCurrentInput", "pinNewInput", "pinConfirmInput"].forEach((id) => {
+      $(id)?.addEventListener("input", (e) => {
+        e.target.value = e.target.value.replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
+        $("pinChangeError").hidden = true;
+      });
+    });
+
+    $("pinChangeShowToggle")?.addEventListener("change", (e) => {
+      const nextType = e.target.checked ? "text" : "password";
+      ["pinCurrentInput", "pinNewInput", "pinConfirmInput"].forEach((id) => {
+        const el = $(id);
+        if (el) el.type = nextType;
+      });
     });
 
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {

@@ -1141,6 +1141,29 @@
     let activeLightboxTarget = null;
 
     /* ===== 위챗 QR 사진 자동 압축 · 촬영 · 업로드 · 확대 모달 ===== */
+    function isPinnedBottomWechatRow(item) {
+      if (!item) return false;
+      if (item.id === 'f_contact' || item.id === 't_contact' || item.id === 'p_payment') return true;
+      const txt = String(item.text || '');
+      return txt.includes('가게명 / 시장 호수 / 위챗 ID') || txt.includes('결제 조건 (선금/잔금) & 위챗 ID');
+    }
+
+    function ensureWechatRowsAtBottom(dataList) {
+      if (!Array.isArray(dataList)) return;
+      dataList.forEach(cat => {
+        if (!cat || !cat.isMatrix || !Array.isArray(cat.items)) return;
+        const normal = [];
+        const bottom = [];
+        cat.items.forEach(item => {
+          if (isPinnedBottomWechatRow(item)) bottom.push(item);
+          else normal.push(item);
+        });
+        if (bottom.length > 0) {
+          cat.items = [...normal, ...bottom];
+        }
+      });
+    }
+
     function isWechatQrRow(item) {
       if (!item) return false;
       if (item.id === 'f_contact' || item.id === 't_contact' || item.id === 'p_payment') return true;
@@ -1591,7 +1614,7 @@
       const op = getOp();
       const cat = data.find(c => c.id === catId);
       if (cat.isMatrix) {
-        cat.items.push({
+        const newItem = {
           id: 'custom_' + Date.now(),
           text,
           hint: '',
@@ -1602,7 +1625,14 @@
           china3: '',
           china4: '',
           updatedBy: op
-        });
+        };
+        const pinnedIdx = cat.items.findIndex(isPinnedBottomWechatRow);
+        if (pinnedIdx !== -1 && !isPinnedBottomWechatRow(newItem)) {
+          cat.items.splice(pinnedIdx, 0, newItem);
+        } else {
+          cat.items.push(newItem);
+        }
+        ensureWechatRowsAtBottom(data);
       } else {
         cat.items.push({
           id: 'custom_' + Date.now(),
@@ -1633,6 +1663,7 @@
 
     /* ===== 화면 렌더링 ===== */
     function renderList() {
+      ensureWechatRowsAtBottom(data);
       const container = document.getElementById('checklistContainer');
       const filtered = activeTab === 'ALL' ? data : data.filter(c => c.id === activeTab);
 

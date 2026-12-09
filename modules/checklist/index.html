@@ -1148,8 +1148,28 @@
       return txt.includes('가게명 / 시장 호수 / 위챗 ID') || txt.includes('결제 조건 (선금/잔금) & 위챗 ID');
     }
 
-    function ensureWechatRowsAtBottom(dataList) {
-      if (!Array.isArray(dataList)) return;
+    function getDefaultPinnedWechatRow(catId) {
+      const defCat = DEFAULT_DATA.find(c => c.id === catId);
+      const defRow = defCat?.items?.find(isPinnedBottomWechatRow);
+      if (defRow) {
+        return JSON.parse(JSON.stringify(defRow));
+      }
+      return {
+        id: `${catId}_contact`,
+        text: '가게명 / 시장 호수 / 위챗 ID',
+        hint: '시장 위치 및 위챗 연락처 · QR 사진 저장',
+        checked: false,
+        korea: '',
+        china1: '',
+        china2: '',
+        china3: '',
+        china4: ''
+      };
+    }
+
+    function ensureWechatRowsAtBottom(dataList, persistIfChanged = false) {
+      if (!Array.isArray(dataList)) return false;
+      let changed = false;
       dataList.forEach(cat => {
         if (!cat || !cat.isMatrix || !Array.isArray(cat.items)) return;
         const normal = [];
@@ -1158,10 +1178,24 @@
           if (isPinnedBottomWechatRow(item)) bottom.push(item);
           else normal.push(item);
         });
-        if (bottom.length > 0) {
-          cat.items = [...normal, ...bottom];
+        // 기존 저장 데이터에서 위챗 ID 줄이 삭제되어 누락된 경우 자동 복구하여 맨 아래에 고정
+        if (bottom.length === 0) {
+          bottom.push(getDefaultPinnedWechatRow(cat.id));
+          changed = true;
+        }
+        const nextItems = [...normal, ...bottom];
+        if (
+          nextItems.length !== cat.items.length ||
+          nextItems.some((it, idx) => it !== cat.items[idx])
+        ) {
+          cat.items = nextItems;
+          changed = true;
         }
       });
+      if (changed && persistIfChanged) {
+        safeSet(STORAGE_KEY, dataList);
+      }
+      return changed;
     }
 
     function isWechatQrRow(item) {
@@ -1653,6 +1687,7 @@
       const op = getOp();
       const cat = data.find(c => c.id === catId);
       const target = cat?.items.find(i => i.id === itemId);
+      if (target && isPinnedBottomWechatRow(target)) return;
       cat.items = cat.items.filter(i => i.id !== itemId);
       saveData();
       if (target) {
@@ -1663,7 +1698,7 @@
 
     /* ===== 화면 렌더링 ===== */
     function renderList() {
-      ensureWechatRowsAtBottom(data);
+      ensureWechatRowsAtBottom(data, true);
       const container = document.getElementById('checklistContainer');
       const filtered = activeTab === 'ALL' ? data : data.filter(c => c.id === activeTab);
 
@@ -1753,7 +1788,11 @@
                           ${renderMatrixCellHtml(cat, item, 'china4', 'cn-cell', '중국 4번 메모')}
                         </td>
                         <td style="text-align:center;">
-                          <button class="delete-btn" title="삭제" onclick="deleteItem('${cat.id}', '${item.id}')">✕</button>
+                          ${
+                            isPinnedBottomWechatRow(item)
+                              ? `<span title="위챗 ID / QR 하단 고정 항목" style="font-size:12px;color:#097A3E;font-weight:800;">🔒</span>`
+                              : `<button class="delete-btn" title="삭제" onclick="deleteItem('${cat.id}', '${item.id}')">✕</button>`
+                          }
                         </td>
                       </tr>
                     `).join('')}

@@ -317,9 +317,307 @@
     .stars { color: var(--gold-yellow); letter-spacing: 1px; font-size: 14px; }
     .empty-row { text-align: center; color: var(--text-muted); padding: 24px !important; }
 
+    /* 위챗 QR 촬영 / 업로드 UI */
+    .qr-cell-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .qr-action-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .qr-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      border: 1px solid var(--cream-border);
+      background: #FFFFFF;
+      color: var(--mocha-dark);
+      transition: all 0.14s ease;
+      line-height: 1.2;
+    }
+    .qr-btn:hover {
+      background: #FAF6F0;
+      border-color: var(--warm-camel);
+      color: var(--warm-camel);
+    }
+    .qr-btn-cam {
+      background: #EDF9F1;
+      border-color: #B4E5C6;
+      color: #097A3E;
+    }
+    .qr-btn-cam:hover {
+      background: #DCF5E5;
+      border-color: #07C160;
+      color: #066331;
+    }
+    .qr-thumb-card {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 5px 3px 3px;
+      border-radius: 8px;
+      border: 1px solid #B4E5C6;
+      background: #F4FBF6;
+      width: fit-content;
+      max-width: 100%;
+    }
+    .qr-thumb-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      color: #097A3E;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .qr-thumb-btn:hover {
+      color: #065F2F;
+    }
+    .qr-thumb-img {
+      width: 34px;
+      height: 34px;
+      border-radius: 5px;
+      object-fit: cover;
+      border: 1px solid #CFEAD9;
+      background: #FFFFFF;
+      display: block;
+      flex-shrink: 0;
+    }
+    .qr-thumb-del {
+      border: none;
+      background: transparent;
+      color: #9E8E81;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      line-height: 1;
+    }
+    .qr-thumb-del:hover {
+      color: #DC2626;
+      background: #FEE2E2;
+    }
+    .vendor-wechat-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .vendor-form .qr-btn {
+      background: #FFFFFF;
+      color: var(--mocha-dark);
+      border: 1px solid var(--cream-border);
+      padding: 5px 8px;
+      font-size: 11.5px;
+    }
+    .vendor-form .qr-btn:hover {
+      background: #FAF6F0;
+      border-color: var(--warm-camel);
+      color: var(--warm-camel);
+    }
+    .vendor-form .qr-btn-cam {
+      background: #EDF9F1;
+      border-color: #B4E5C6;
+      color: #097A3E;
+    }
+    .vendor-form .qr-btn-cam:hover {
+      background: #DCF5E5;
+      border-color: #07C160;
+      color: #066331;
+    }
+    .vendor-form .qr-thumb-btn,
+    .vendor-form .qr-thumb-del {
+      background: transparent;
+      padding: 2px 4px;
+    }
+    .vendor-form .qr-thumb-btn {
+      color: #097A3E;
+    }
+    .vendor-form .qr-thumb-del {
+      color: #9E8E81;
+    }
+    .vendor-form .qr-thumb-del:hover {
+      background: #FEE2E2;
+      color: #DC2626;
+    }
+    .vendor-wechat-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .vendor-wechat-id {
+      font-weight: 600;
+      color: var(--mocha-dark);
+      word-break: break-all;
+    }
+
+    /* 위챗 QR 크게 보기 모달 */
+    .qr-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: rgba(44, 29, 17, 0.58);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .qr-modal-backdrop.open {
+      display: flex;
+    }
+    .qr-modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: #FFFFFF;
+      border-radius: 18px;
+      border: 1px solid var(--cream-border);
+      box-shadow: 0 20px 48px rgba(44, 29, 17, 0.28);
+      overflow: hidden;
+    }
+    .qr-modal-head {
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--cream-soft);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .qr-modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--mocha-dark);
+      margin: 0;
+    }
+    .qr-modal-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .qr-id-copy-btn {
+      border: 1px solid #B4E5C6;
+      background: #EDF9F1;
+      color: #097A3E;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .qr-id-copy-btn:hover {
+      background: #DCF5E5;
+    }
+    .qr-modal-close {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 18px;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .qr-modal-close:hover {
+      background: var(--cream-soft);
+      color: var(--mocha-dark);
+    }
+    .qr-modal-body {
+      padding: 18px;
+      background: #FAF6F0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-scan-frame {
+      background: #FFFFFF;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid var(--cream-border);
+      box-shadow: 0 4px 14px rgba(61, 43, 31, 0.08);
+      max-width: 100%;
+    }
+    .qr-scan-frame img {
+      display: block;
+      max-width: 100%;
+      max-height: 340px;
+      object-fit: contain;
+      border-radius: 6px;
+    }
+    .qr-scan-hint {
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+    .qr-modal-actions {
+      padding: 12px 16px;
+      border-top: 1px solid var(--cream-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: #FFFFFF;
+    }
+    .qr-modal-actions-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .qr-modal-btn {
+      padding: 7px 11px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--cream-border);
+      background: #FFFFFF;
+      color: var(--mocha-dark);
+    }
+    .qr-modal-btn:hover {
+      background: #FAF6F0;
+    }
+    .qr-modal-btn-primary {
+      background: var(--mocha-dark);
+      color: #FFFFFF;
+      border-color: var(--mocha-dark);
+    }
+    .qr-modal-btn-primary:hover {
+      background: var(--mocha-medium);
+    }
+    .qr-modal-btn-danger {
+      color: #DC2626;
+      border-color: #FECACA;
+      background: #FEF2F2;
+    }
+    .qr-modal-btn-danger:hover {
+      background: #FEE2E2;
+    }
+
     @media print {
       body { background: #fff; padding: 0; }
-      .toolbar, .add-form, .delete-btn, .edit-btn, .vendor-form, .vendor-controls { display: none !important; }
+      .toolbar, .add-form, .delete-btn, .edit-btn, .vendor-form, .vendor-controls, .qr-action-row, .qr-thumb-del { display: none !important; }
       .lumie-hero { box-shadow: none; border: 1px solid #ccc; }
       .category-card, .calc-box, .vendor-section { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
     }
@@ -459,7 +757,10 @@
         <input type="text" id="vName" placeholder="업체명 / 시장 호수" required />
         <input type="text" id="vPrice" placeholder="단가 (예: 28 RMB/m)" required />
         <input type="text" id="vMoq" placeholder="MOQ (예: 100장 / 1롤)" required />
-        <input type="text" id="vWechat" placeholder="위챗 ID" />
+        <div class="vendor-wechat-box">
+          <input type="text" id="vWechat" placeholder="위챗 ID / QR" />
+          <div id="vendorFormQrSlot"></div>
+        </div>
         <select id="vRating">
           <option value="5">★★★★★ (5점)</option>
           <option value="4" selected>★★★★☆ (4점)</option>
@@ -487,7 +788,7 @@
               <th style="width: 17%;">업체명 / 위치</th>
               <th style="width: 13%;">단가</th>
               <th style="width: 11%;">MOQ</th>
-              <th style="width: 13%;">위챗 ID</th>
+              <th style="width: 13%;">위챗 ID / QR</th>
               <th style="width: 12%;">별점</th>
               <th style="width: 15%;">메모</th>
               <th style="width: 9%; text-align:center;">관리</th>
@@ -495,6 +796,40 @@
           </thead>
           <tbody id="vendorTableBody"></tbody>
         </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 위챗 QR 사진 촬영 / 파일 업로드 공용 입력 -->
+  <input type="file" id="qrCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleQrFileSelected(event)" />
+  <input type="file" id="qrUploadInput" accept="image/*" style="display:none;" onchange="handleQrFileSelected(event)" />
+
+  <!-- 위챗 QR 크게 보기 / 스캔 / 교체 / 삭제 모달 -->
+  <div id="qrLightboxModal" class="qr-modal-backdrop" role="dialog" aria-modal="true" onclick="handleQrModalBackdropClick(event)">
+    <div class="qr-modal-card" onclick="event.stopPropagation()">
+      <div class="qr-modal-head">
+        <div style="min-width:0;">
+          <h3 id="qrModalTitle" class="qr-modal-title">위챗 QR 코드</h3>
+          <div id="qrModalSub" class="qr-modal-sub"></div>
+        </div>
+        <button type="button" class="qr-modal-close" onclick="closeQrLightbox()" aria-label="닫기">✕</button>
+      </div>
+      <div class="qr-modal-body">
+        <div class="qr-scan-frame">
+          <img id="qrModalImg" src="" alt="위챗 QR 코드" />
+        </div>
+        <div class="qr-scan-hint">위챗 앱으로 화면의 QR 코드를 바로 스캔하거나 아래 버튼으로 저장할 수 있습니다.</div>
+      </div>
+      <div class="qr-modal-actions">
+        <div class="qr-modal-actions-group" id="qrModalEditGroup">
+          <button type="button" class="qr-modal-btn" onclick="replaceQrFromLightbox('camera')">📷 다시 촬영</button>
+          <button type="button" class="qr-modal-btn" onclick="replaceQrFromLightbox('upload')">🖼️ 변경</button>
+          <button type="button" class="qr-modal-btn qr-modal-btn-danger" onclick="removeQrFromLightbox()">삭제</button>
+        </div>
+        <div class="qr-modal-actions-group" style="margin-left:auto;">
+          <button type="button" class="qr-modal-btn" onclick="downloadQrLightboxImage()">💾 저장</button>
+          <button type="button" class="qr-modal-btn qr-modal-btn-primary" onclick="closeQrLightbox()">닫기</button>
+        </div>
       </div>
     </div>
   </div>
@@ -776,8 +1111,11 @@
     function safeSet(key, value) {
       try {
         localStorage.setItem(key, JSON.stringify(value));
+        return true;
       } catch (e) {
         console.warn('Storage write error:', key, e);
+        alert('저장 공간이 부족해 저장하지 못했습니다. 사용하지 않는 QR 사진을 정리한 뒤 다시 시도해 주세요.');
+        return false;
       }
     }
 
@@ -798,6 +1136,326 @@
     let activeVendorFilter = '전체';
     let sortByRating = false;
     let editingVendorId = null;
+    let pendingVendorQr = '';
+    let pendingQrTarget = null;   // { kind: 'matrix', catId, itemId, colKey } | { kind: 'vendor-form' } | { kind: 'vendor-row', vendorId }
+    let activeLightboxTarget = null;
+
+    /* ===== 위챗 QR 사진 자동 압축 · 촬영 · 업로드 · 확대 모달 ===== */
+    function isWechatQrRow(item) {
+      if (!item) return false;
+      if (item.id === 'f_contact' || item.id === 't_contact' || item.id === 'p_payment') return true;
+      const txt = `${item.text || ''} ${item.hint || ''}`.toLowerCase();
+      return txt.includes('위챗') || txt.includes('wechat') || txt.includes('qr');
+    }
+
+    function compressQrImageFile(file) {
+      return new Promise((resolve, reject) => {
+        if (!file || !String(file.type || '').startsWith('image/')) {
+          reject(new Error('이미지 파일(사진)만 업로드할 수 있습니다.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('사진 파일을 읽지 못했습니다.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('이미지를 불러오지 못했습니다.'));
+          img.onload = () => {
+            const maxDim = 720;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, width);
+            canvas.height = Math.max(1, height);
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+            if (dataUrl.length > 260000) {
+              dataUrl = canvas.toDataURL('image/jpeg', 0.65);
+            }
+            resolve(dataUrl);
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function openQrPicker(target, mode) {
+      pendingQrTarget = target;
+      const inputId = mode === 'camera' ? 'qrCameraInput' : 'qrUploadInput';
+      const input = document.getElementById(inputId);
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    }
+
+    function openMatrixQrPicker(catId, itemId, colKey, mode) {
+      openQrPicker({ kind: 'matrix', catId, itemId, colKey }, mode);
+    }
+
+    function openVendorFormQrPicker(mode) {
+      openQrPicker({ kind: 'vendor-form' }, mode);
+    }
+
+    function openVendorRowQrPicker(vendorId, mode) {
+      openQrPicker({ kind: 'vendor-row', vendorId }, mode);
+    }
+
+    async function handleQrFileSelected(event) {
+      const file = event?.target?.files?.[0];
+      if (event?.target) event.target.value = '';
+      const target = pendingQrTarget;
+      pendingQrTarget = null;
+      if (!file || !target) return;
+
+      try {
+        const dataUrl = await compressQrImageFile(file);
+        const op = getOp();
+
+        if (target.kind === 'matrix') {
+          const cat = data.find(c => c.id === target.catId);
+          const item = cat?.items.find(i => i.id === target.itemId);
+          if (!item) return;
+          if (!item.qrPhotos || typeof item.qrPhotos !== 'object') item.qrPhotos = {};
+          const prev = item.qrPhotos[target.colKey] || '';
+          item.qrPhotos[target.colKey] = dataUrl;
+          item.updatedBy = op;
+          if (!safeSet(STORAGE_KEY, data)) {
+            item.qrPhotos[target.colKey] = prev;
+            return;
+          }
+          updateProgress();
+          window.LumieBridge?.broadcast?.({ type: 'lumie:checklist-updated', reason: 'qr-saved' });
+          const colLabel = (cat.factories && cat.factories[target.colKey]) || target.colKey;
+          window.LumieBridge?.logActivity('checklist', '위챗 QR 등록', `${cat.title} · ${colLabel}`, null, op);
+          renderList();
+        } else if (target.kind === 'vendor-form') {
+          pendingVendorQr = dataUrl;
+          renderVendorFormQrSlot();
+        } else if (target.kind === 'vendor-row') {
+          const v = vendors.find(x => x.id === target.vendorId);
+          if (!v) return;
+          const prev = v.wechatQr || '';
+          v.wechatQr = dataUrl;
+          v.author = op;
+          if (!safeSet(VENDOR_KEY, vendors)) {
+            v.wechatQr = prev;
+            return;
+          }
+          window.LumieBridge?.broadcast?.({ type: 'lumie:checklist-updated', reason: 'vendor-qr-saved' });
+          window.LumieBridge?.logActivity('checklist', '업체 위챗 QR 등록', `[${v.type}] ${v.name}`, null, op);
+          renderVendors();
+        }
+
+        if (activeLightboxTarget && isSameQrTarget(activeLightboxTarget, target)) {
+          openQrLightbox(target);
+        }
+      } catch (err) {
+        alert(err?.message || 'QR 사진 처리 중 오류가 발생했습니다.');
+      }
+    }
+
+    function isSameQrTarget(a, b) {
+      if (!a || !b || a.kind !== b.kind) return false;
+      if (a.kind === 'matrix') {
+        return a.catId === b.catId && a.itemId === b.itemId && a.colKey === b.colKey;
+      }
+      if (a.kind === 'vendor-row') return a.vendorId === b.vendorId;
+      return true;
+    }
+
+    function removeMatrixQr(catId, itemId, colKey) {
+      if (!confirm('등록된 위챗 QR 사진을 삭제할까요?')) return;
+      const cat = data.find(c => c.id === catId);
+      const item = cat?.items.find(i => i.id === itemId);
+      if (!item || !item.qrPhotos) return;
+      delete item.qrPhotos[colKey];
+      saveData();
+      renderList();
+    }
+
+    function clearVendorFormQr() {
+      pendingVendorQr = '';
+      renderVendorFormQrSlot();
+    }
+
+    function removeVendorRowQr(vendorId) {
+      if (!confirm('등록된 업체 위챗 QR 사진을 삭제할까요?')) return;
+      const v = vendors.find(x => x.id === vendorId);
+      if (!v) return;
+      v.wechatQr = '';
+      saveVendors();
+    }
+
+    function renderVendorFormQrSlot() {
+      const slot = document.getElementById('vendorFormQrSlot');
+      if (!slot) return;
+      if (pendingVendorQr) {
+        slot.innerHTML = `
+          <div class="qr-thumb-card">
+            <button type="button" class="qr-thumb-btn" onclick="openQrLightbox({ kind: 'vendor-form' })" title="QR 크게 보기">
+              <img src="${pendingVendorQr}" alt="위챗 QR" class="qr-thumb-img" />
+              <span>QR 첨부됨</span>
+            </button>
+            <button type="button" class="qr-thumb-del" onclick="clearVendorFormQr()" title="QR 제거" aria-label="QR 제거">✕</button>
+          </div>
+        `;
+      } else {
+        slot.innerHTML = `
+          <div class="qr-action-row">
+            <button type="button" class="qr-btn qr-btn-cam" onclick="openVendorFormQrPicker('camera')" title="카메라로 위챗 QR 바로 촬영">📷 촬영</button>
+            <button type="button" class="qr-btn" onclick="openVendorFormQrPicker('upload')" title="앨범/파일에서 위챗 QR 사진 업로드">🖼️ 업로드</button>
+          </div>
+        `;
+      }
+    }
+
+    function resolveQrLightboxInfo(target) {
+      if (!target) return null;
+      if (target.kind === 'matrix') {
+        const cat = data.find(c => c.id === target.catId);
+        const item = cat?.items.find(i => i.id === target.itemId);
+        const qr = item?.qrPhotos?.[target.colKey] || '';
+        if (!qr) return null;
+        const colName = (cat.factories && cat.factories[target.colKey]) || target.colKey;
+        const wechatText = (item[target.colKey] || '').trim();
+        return {
+          title: `${colName} · 위챗 QR`,
+          wechatId: wechatText,
+          subLabel: `${cat.title}`,
+          dataUrl: qr,
+          filename: `위챗QR_${colName}.jpg`
+        };
+      }
+      if (target.kind === 'vendor-form') {
+        if (!pendingVendorQr) return null;
+        const vName = (document.getElementById('vName')?.value || '').trim() || '새 업체';
+        const wechatText = (document.getElementById('vWechat')?.value || '').trim();
+        return {
+          title: `${vName} · 위챗 QR (미리보기)`,
+          wechatId: wechatText,
+          subLabel: '방문 업체 등록 폼',
+          dataUrl: pendingVendorQr,
+          filename: `위챗QR_${vName}.jpg`
+        };
+      }
+      if (target.kind === 'vendor-row') {
+        const v = vendors.find(x => x.id === target.vendorId);
+        if (!v || !v.wechatQr) return null;
+        return {
+          title: `${v.name} · 위챗 QR`,
+          wechatId: (v.wechat || '').trim(),
+          subLabel: `${v.type}`,
+          dataUrl: v.wechatQr,
+          filename: `위챗QR_${v.name}.jpg`
+        };
+      }
+      return null;
+    }
+
+    function openQrLightbox(target) {
+      const info = resolveQrLightboxInfo(target);
+      if (!info) return;
+      activeLightboxTarget = target;
+      document.getElementById('qrModalTitle').textContent = info.title;
+      document.getElementById('qrModalImg').src = info.dataUrl;
+
+      const subEl = document.getElementById('qrModalSub');
+      if (info.wechatId) {
+        subEl.innerHTML = `
+          <span>${escapeHtml(info.subLabel)} · ID: <strong>${escapeHtml(info.wechatId)}</strong></span>
+          <button type="button" class="qr-id-copy-btn" onclick="copyQrWechatId()">📋 ID 복사</button>
+        `;
+      } else {
+        subEl.textContent = info.subLabel;
+      }
+
+      document.getElementById('qrLightboxModal').classList.add('open');
+    }
+
+    function closeQrLightbox() {
+      document.getElementById('qrLightboxModal').classList.remove('open');
+      activeLightboxTarget = null;
+    }
+
+    function handleQrModalBackdropClick(e) {
+      if (e.target && e.target.id === 'qrLightboxModal') closeQrLightbox();
+    }
+
+    function copyQrWechatId() {
+      const info = resolveQrLightboxInfo(activeLightboxTarget);
+      if (!info || !info.wechatId) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(info.wechatId).then(() => {
+          alert(`위챗 ID '${info.wechatId}'가 복사되었습니다.`);
+        }).catch(() => {});
+      }
+    }
+
+    function replaceQrFromLightbox(mode) {
+      if (!activeLightboxTarget) return;
+      openQrPicker(activeLightboxTarget, mode);
+    }
+
+    function removeQrFromLightbox() {
+      if (!activeLightboxTarget) return;
+      const t = activeLightboxTarget;
+      closeQrLightbox();
+      if (t.kind === 'matrix') removeMatrixQr(t.catId, t.itemId, t.colKey);
+      else if (t.kind === 'vendor-form') clearVendorFormQr();
+      else if (t.kind === 'vendor-row') removeVendorRowQr(t.vendorId);
+    }
+
+    function downloadQrLightboxImage() {
+      const info = resolveQrLightboxInfo(activeLightboxTarget);
+      if (!info || !info.dataUrl) return;
+      const a = document.createElement('a');
+      a.href = info.dataUrl;
+      a.download = info.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    function renderMatrixCellHtml(cat, item, colKey, cellClass, placeholder) {
+      const val = escapeHtml(item[colKey] || '');
+      const inputHtml = `
+        <input type="text" class="matrix-input ${cellClass}" placeholder="${placeholder}"
+          value="${val}"
+          oninput="updateMatrixCell('${cat.id}', '${item.id}', '${colKey}', this.value)" />
+      `;
+      if (!isWechatQrRow(item)) return inputHtml;
+
+      const qr = item.qrPhotos && item.qrPhotos[colKey];
+      const qrBlock = qr
+        ? `
+          <div class="qr-thumb-card">
+            <button type="button" class="qr-thumb-btn" onclick="openQrLightbox({ kind: 'matrix', catId: '${cat.id}', itemId: '${item.id}', colKey: '${colKey}' })" title="위챗 QR 크게 보기">
+              <img src="${qr}" alt="위챗 QR" class="qr-thumb-img" />
+              <span>QR 보기</span>
+            </button>
+            <button type="button" class="qr-thumb-del" onclick="removeMatrixQr('${cat.id}', '${item.id}', '${colKey}')" title="QR 삭제" aria-label="QR 삭제">✕</button>
+          </div>
+        `
+        : `
+          <div class="qr-action-row">
+            <button type="button" class="qr-btn qr-btn-cam" onclick="openMatrixQrPicker('${cat.id}', '${item.id}', '${colKey}', 'camera')" title="카메라로 위챗 QR 바로 촬영">📷 촬영</button>
+            <button type="button" class="qr-btn" onclick="openMatrixQrPicker('${cat.id}', '${item.id}', '${colKey}', 'upload')" title="앨범/파일에서 위챗 QR 사진 업로드">🖼️ 업로드</button>
+          </div>
+        `;
+      return `<div class="qr-cell-wrap">${inputHtml}${qrBlock}</div>`;
+    }
 
     /* ===== 환율 계산기 로직 ===== */
     function initFX() {
@@ -1049,29 +1707,19 @@
                           </div>
                         </td>
                         <td>
-                          <input type="text" class="matrix-input kr-cell" placeholder="한국 조건 메모"
-                            value="${escapeHtml(item.korea || '')}"
-                            oninput="updateMatrixCell('${cat.id}', '${item.id}', 'korea', this.value)" />
+                          ${renderMatrixCellHtml(cat, item, 'korea', 'kr-cell', '한국 조건 메모')}
                         </td>
                         <td>
-                          <input type="text" class="matrix-input cn-cell" placeholder="중국 1번 메모"
-                            value="${escapeHtml(item.china1 || '')}"
-                            oninput="updateMatrixCell('${cat.id}', '${item.id}', 'china1', this.value)" />
+                          ${renderMatrixCellHtml(cat, item, 'china1', 'cn-cell', '중국 1번 메모')}
                         </td>
                         <td>
-                          <input type="text" class="matrix-input cn-cell" placeholder="중국 2번 메모"
-                            value="${escapeHtml(item.china2 || '')}"
-                            oninput="updateMatrixCell('${cat.id}', '${item.id}', 'china2', this.value)" />
+                          ${renderMatrixCellHtml(cat, item, 'china2', 'cn-cell', '중국 2번 메모')}
                         </td>
                         <td>
-                          <input type="text" class="matrix-input cn-cell" placeholder="중국 3번 메모"
-                            value="${escapeHtml(item.china3 || '')}"
-                            oninput="updateMatrixCell('${cat.id}', '${item.id}', 'china3', this.value)" />
+                          ${renderMatrixCellHtml(cat, item, 'china3', 'cn-cell', '중국 3번 메모')}
                         </td>
                         <td>
-                          <input type="text" class="matrix-input cn-cell" placeholder="중국 4번 메모"
-                            value="${escapeHtml(item.china4 || '')}"
-                            oninput="updateMatrixCell('${cat.id}', '${item.id}', 'china4', this.value)" />
+                          ${renderMatrixCellHtml(cat, item, 'china4', 'cn-cell', '중국 4번 메모')}
                         </td>
                         <td style="text-align:center;">
                           <button class="delete-btn" title="삭제" onclick="deleteItem('${cat.id}', '${item.id}')">✕</button>
@@ -1158,6 +1806,7 @@
         price: document.getElementById('vPrice').value.trim(),
         moq: document.getElementById('vMoq').value.trim(),
         wechat: document.getElementById('vWechat').value.trim(),
+        wechatQr: pendingVendorQr || '',
         rating: Number(document.getElementById('vRating').value),
         memo: document.getElementById('vMemo').value.trim(),
         author: op
@@ -1185,6 +1834,8 @@
       document.getElementById('vPrice').value = target.price;
       document.getElementById('vMoq').value = target.moq;
       document.getElementById('vWechat').value = target.wechat || '';
+      pendingVendorQr = target.wechatQr || '';
+      renderVendorFormQrSlot();
       document.getElementById('vRating').value = String(target.rating);
       document.getElementById('vMemo').value = target.memo || '';
 
@@ -1205,6 +1856,8 @@
       document.getElementById('vPrice').value = '';
       document.getElementById('vMoq').value = '';
       document.getElementById('vWechat').value = '';
+      pendingVendorQr = '';
+      renderVendorFormQrSlot();
       document.getElementById('vMemo').value = '';
       document.getElementById('vRating').value = '4';
     }
@@ -1266,7 +1919,25 @@
           <td><strong style="color: var(--mocha-dark);">${escapeHtml(v.name)}</strong>${renderOpBadge(v.author)}</td>
           <td style="color: var(--warm-camel); font-weight:700;">${escapeHtml(v.price)}</td>
           <td>${escapeHtml(v.moq)}</td>
-          <td>${escapeHtml(v.wechat || '-')}</td>
+          <td>
+            <div class="vendor-wechat-cell">
+              ${v.wechat ? `<span class="vendor-wechat-id">${escapeHtml(v.wechat)}</span>` : (!v.wechatQr ? '<span style="color:var(--text-muted);font-size:12px;">-</span>' : '')}
+              ${
+                v.wechatQr
+                  ? `<div class="qr-thumb-card">
+                      <button type="button" class="qr-thumb-btn" onclick="openQrLightbox({ kind: 'vendor-row', vendorId: '${v.id}' })" title="위챗 QR 크게 보기">
+                        <img src="${v.wechatQr}" alt="위챗 QR" class="qr-thumb-img" />
+                        <span>QR 확대</span>
+                      </button>
+                      <button type="button" class="qr-thumb-del" onclick="removeVendorRowQr('${v.id}')" title="QR 삭제" aria-label="QR 삭제">✕</button>
+                    </div>`
+                  : `<div class="qr-action-row">
+                      <button type="button" class="qr-btn qr-btn-cam" onclick="openVendorRowQrPicker('${v.id}', 'camera')" title="카메라로 위챗 QR 촬영">📷 촬영</button>
+                      <button type="button" class="qr-btn" onclick="openVendorRowQrPicker('${v.id}', 'upload')" title="위챗 QR 사진 업로드">🖼️ 업로드</button>
+                    </div>`
+              }
+            </div>
+          </td>
           <td><span class="stars">${'★'.repeat(v.rating)}${'☆'.repeat(5 - v.rating)}</span></td>
           <td>${escapeHtml(v.memo || '-')}</td>
           <td style="text-align:center; white-space:nowrap;">
@@ -1383,9 +2054,16 @@
       }
     });
 
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && activeLightboxTarget) {
+        closeQrLightbox();
+      }
+    });
+
     initFX();
     renderTabs();
     renderList();
+    renderVendorFormQrSlot();
     renderVendors();
     refreshChecklistOp();
 

@@ -11,7 +11,7 @@
     partnership: "modules/partnership/index.html?v=20261207f",
     factory: "modules/factory/index.html",
     strategy: "modules/strategy/index.html",
-    checklist: "modules/checklist/index.html",
+    checklist: "modules/checklist/index.html?v=20261210",
   };
 
   const MODULE_TITLES = {

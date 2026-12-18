@@ -58,6 +58,7 @@ interface LumieBridgeApi {
     explicitAuthor?: string | null
   ) => void;
   broadcast?: (payload: Record<string, unknown>) => void;
+  requestOpenModule?: (moduleId: string) => void;
 }
 
 function getBridge(): LumieBridgeApi | null {
@@ -188,4 +189,21 @@ export function notifyOrderDataChanged(reason = 'order-state-changed') {
   const b = getBridge();
   if (!b || typeof b.broadcast !== 'function') return;
   b.broadcast({ type: 'lumie:order-updated', reason });
+}
+
+export function openNewArrivalsModule(garmentId?: string | null, tab: 'spec' | 'media' | 'cost' = 'cost') {
+  const b = getBridge();
+  if (!b) return;
+  if (typeof b.requestOpenModule === 'function') {
+    b.requestOpenModule('new-arrivals');
+  }
+  if (garmentId && typeof b.broadcast === 'function') {
+    setTimeout(() => {
+      b.broadcast?.({
+        type: 'lumie:open-new-arrival-cost',
+        garmentId,
+        tab,
+      });
+    }, 180);
+  }
 }

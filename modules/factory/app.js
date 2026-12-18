@@ -3693,15 +3693,19 @@
         reloadFactoryFromStorageAndRender();
         if (!isFactoryViewerMode()) {
           if (msg.reason === "orders-synced") {
-            showToast(`1번 발주에서 ${msg.storeName || "매장"} ${msg.syncedCount || 0}건 (${formatNumber(msg.totalQty || 0)}장)이 자동 반영되었습니다.`);
+            showToast(`2번 발주에서 ${msg.storeName || "매장"} ${msg.syncedCount || 0}건 (${formatNumber(msg.totalQty || 0)}장)이 자동 반영되었습니다.`);
+          } else if (msg.reason === "new-arrival-synced") {
+            showToast(`1번 신상 대시보드에서 '${msg.designName}' 디자인·색상이 자동 반영되었습니다.`);
           } else if (msg.reason === "design-added") {
-            showToast(`1번 발주에서 '${msg.designName}' 디자인이 자동 추가되었습니다.`);
+            showToast(`2번 발주에서 '${msg.designName}' 디자인이 자동 추가되었습니다.`);
+          } else if (msg.reason === "design-updated") {
+            showToast(`'${msg.designName}' 디자인·색상 정보가 업데이트되었습니다.`);
           } else if (msg.reason === "store-added") {
-            showToast(`1번 발주에서 '${msg.storeName}' 매장이 자동 추가되었습니다.`);
+            showToast(`2번 발주에서 '${msg.storeName}' 매장이 자동 추가되었습니다.`);
           } else if (msg.reason === "store-renamed") {
-            showToast(`1번 발주에서 '${msg.oldName}' → '${msg.storeName}'(으)로 상호가 변경되었습니다.`);
+            showToast(`2번 발주에서 '${msg.oldName}' → '${msg.storeName}'(으)로 상호가 변경되었습니다.`);
           } else if (msg.reason === "store-deleted") {
-            showToast(`1번 발주에서 '${msg.storeName}' 매장이 연동 삭제되었습니다.`);
+            showToast(`2번 발주에서 '${msg.storeName}' 매장이 연동 삭제되었습니다.`);
           }
         }
       }

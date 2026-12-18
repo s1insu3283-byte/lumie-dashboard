@@ -17,7 +17,9 @@
   --terracotta: #b86439;
   --terracotta-dark: #944c27;
 
-  /* 6개 카드 포인트 컬러 (모두 모카·크림과 자연스럽게 어울리는 톤다운 컬러) */
+  /* 7개 카드 포인트 컬러 (모두 모카·크림과 자연스럽게 어울리는 톤다운 컬러) */
+  --c-newarrival: #a64d6d;
+  --c-newarrival-bg: #fdf0f4;
   --c-order: #b86439;
   --c-order-bg: #fdf1e8;
   --c-ledger: #3b6ea5;
@@ -286,6 +288,10 @@ button, input, select {
   width: 100%;
 }
 
+.menu-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .menu-grid-3,
 .menu-grid-top {
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -341,6 +347,7 @@ button, input, select {
   transform: translateY(-2px) scale(0.995);
 }
 
+.card-newarrival { --card-accent: var(--c-newarrival); --card-soft: var(--c-newarrival-bg); }
 .card-order     { --card-accent: var(--c-order);     --card-soft: var(--c-order-bg); }
 .card-ledger    { --card-accent: var(--c-ledger);    --card-soft: var(--c-ledger-bg); }
 .card-fund      { --card-accent: var(--c-fund);      --card-soft: var(--c-fund-bg); }
@@ -1834,7 +1841,14 @@ body.factory-viewer-portal .menu-card.card-factory {
 }
 
 /* 반응형 */
+@media (max-width: 1120px) {
+  .menu-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
+  .menu-grid-4,
   .menu-grid-3,
   .menu-grid-top {
     grid-template-columns: 1fr;

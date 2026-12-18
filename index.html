@@ -6,7 +6,7 @@
   <title>LUMIE 통합 경영 대시보드</title>
   <link rel="icon" href="assets/lumie-logo.jpg" />
   <link rel="apple-touch-icon" href="assets/lumie-logo.jpg" />
-  <link rel="stylesheet" href="assets/lumie-portal.css?v=20261207d" />
+  <link rel="stylesheet" href="assets/lumie-portal.css?v=20261219a" />
 </head>
 <body>
   <!-- =========================================================
@@ -42,15 +42,17 @@
         <div class="logo-medallion">
           <img src="assets/lumie-logo.jpg" alt="LUMIE 로고" class="logo-img" />
         </div>
-        <p class="hero-tagline" id="homeHeroTagline">발주 · 매장 입출금 · 자금관리 · 공장 발주 · 사업전략 · 수출 체크리스트를 하나로</p>
+        <p class="hero-tagline" id="homeHeroTagline">신상 · 발주 · 매장 입출금 · 자금관리 · 공장 발주 · 사업전략 · 수출 체크리스트를 하나로</p>
 
         <!-- 실시간 자동연동 흐름 배지 (공장 열람전용 로그인 시 숨김) -->
         <div class="sync-flow-bar admin-only-el" id="homeSyncFlowBar" aria-label="데이터 자동 연동 구조">
-          <span class="flow-step"><strong>① 발주</strong> 매장·디자인·수량 등록</span>
+          <span class="flow-step"><strong>① 신상</strong> 등록·컬러사진·정밀원가</span>
           <span class="flow-arrow">→</span>
-          <span class="flow-step"><strong>② 입출금</strong> 매장·출고 + <strong>④ 공장 발주</strong> 자동반영</span>
+          <span class="flow-step"><strong>② 발주</strong> 의류·단가 자동반영</span>
           <span class="flow-arrow">→</span>
-          <span class="flow-step"><strong>③ 자금관리</strong> 날짜별 유보금 자동입금</span>
+          <span class="flow-step"><strong>③ 입출금</strong> + <strong>⑤ 공장 발주</strong> 자동반영</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-step"><strong>④ 자금관리</strong> 유보금 자동입금</span>
         </div>
 
         <!-- 메인 화면: 저장 · 실시간 동기화 액션 바 (관리자 전용 · 백업 버튼은 로그인 후 신인수 전용 상단 바에만 표시) -->
@@ -60,7 +62,7 @@
             <span id="homeCloudStatusText">로컬 저장 중 · 클라우드 연결</span>
           </button>
           <div class="home-cloud-actions">
-            <button type="button" id="homeSaveSyncBtn" class="cloud-action-btn btn-save-sync" title="1~6번 전체 데이터를 저장하고 다른 컴퓨터에 즉시 반영합니다">
+            <button type="button" id="homeSaveSyncBtn" class="cloud-action-btn btn-save-sync" title="1~7번 전체 데이터를 저장하고 다른 컴퓨터에 즉시 반영합니다">
               💾 전체 저장 &amp; 동기화
             </button>
             <button type="button" id="homePullSyncBtn" class="cloud-action-btn btn-pull-sync" title="다른 지역·컴퓨터에서 저장한 최신 변경사항을 즉시 불러옵니다">
@@ -76,13 +78,34 @@
         </div>
       </section>
 
-      <!-- 6가지 대형 메뉴 버튼 (상단 1~3 / 하단 4~6 대칭 그리드) -->
+      <!-- 7가지 대형 메뉴 버튼 (상단 1~4 핵심 운영 / 하단 5~7 공장·전략·수출) -->
       <section class="menu-section" aria-label="통합 대시보드 메뉴">
-        <!-- 상단 1~3번 -->
-        <div class="menu-grid menu-grid-3" id="homeMenuGridTop">
-          <button type="button" class="menu-card card-order" data-module="order">
+        <!-- 상단 1~4번 -->
+        <div class="menu-grid menu-grid-4" id="homeMenuGridTop">
+          <button type="button" class="menu-card card-newarrival" data-module="new-arrivals">
             <div class="card-top">
               <span class="card-num">01</span>
+              <span class="card-badge" id="badge-newarrival">발주·공장 자동연동</span>
+            </div>
+            <div class="card-icon-wrap">
+              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M24 9a4 4 0 0 0-4 4c0 1.6 1 2.7 2.6 3.3V19L9 29.5A2.5 2.5 0 0 0 10.6 34h26.8a2.5 2.5 0 0 0 1.6-4.5L25.4 19v-2.7" />
+                <path d="M16 40h16" />
+              </svg>
+            </div>
+            <div class="card-body">
+              <h2 class="card-title">1. 신상 대시보드</h2>
+              <p class="card-desc">연도·월별 신상 등록, 컬러별 사진 매칭, 정밀 원가 계산기 · 등록 즉시 2번 발주와 5번 공장에 자동 반영</p>
+            </div>
+            <div class="card-footer">
+              <span class="card-stat" id="stat-newarrival">신상 0종 · 컬러 0색</span>
+              <span class="card-cta" data-cta>들어가기 →</span>
+            </div>
+          </button>
+
+          <button type="button" class="menu-card card-order" data-module="order">
+            <div class="card-top">
+              <span class="card-num">02</span>
               <span class="card-badge" id="badge-order">입출금·공장 연동</span>
             </div>
             <div class="card-icon-wrap">
@@ -94,8 +117,8 @@
               </svg>
             </div>
             <div class="card-body">
-              <h2 class="card-title">1. 발주 대시보드</h2>
-              <p class="card-desc">의류 원가·마진 계산, 매장·디자인·발주 등록 시 2번 입출금과 4번 공장 발주에 자동 반영</p>
+              <h2 class="card-title">2. 발주 대시보드</h2>
+              <p class="card-desc">1번 신상 자동연동, 매장·색상별 발주 등록 시 3번 입출금과 5번 공장 발주에 자동 반영</p>
             </div>
             <div class="card-footer">
               <span class="card-stat" id="stat-order">매장 0개 · 발주 0건</span>
@@ -105,7 +128,7 @@
 
           <button type="button" class="menu-card card-ledger" data-module="store-ledger">
             <div class="card-top">
-              <span class="card-num">02</span>
+              <span class="card-num">03</span>
               <span class="card-badge" id="badge-ledger">출고·입금 연동</span>
             </div>
             <div class="card-icon-wrap">
@@ -116,8 +139,8 @@
               </svg>
             </div>
             <div class="card-body">
-              <h2 class="card-title">2. 매장별 입출금</h2>
-              <p class="card-desc">매장별 출고·입금·미수금 관리 · 입금액은 3번 자금관리 유보금에 날짜별로 자동 반영</p>
+              <h2 class="card-title">3. 매장별 입출금</h2>
+              <p class="card-desc">매장별 출고·입금·미수금 관리 · 입금액은 4번 자금관리 유보금에 날짜별로 자동 반영</p>
             </div>
             <div class="card-footer">
               <span class="card-stat" id="stat-ledger">매장 0개 · 미수금 0원</span>
@@ -127,7 +150,7 @@
 
           <button type="button" class="menu-card card-fund" data-module="partnership">
             <div class="card-top">
-              <span class="card-num">03</span>
+              <span class="card-num">04</span>
               <span class="card-badge" id="badge-fund">유보금 자동집계</span>
             </div>
             <div class="card-icon-wrap">
@@ -138,7 +161,7 @@
               </svg>
             </div>
             <div class="card-body">
-              <h2 class="card-title">3. 자금관리</h2>
+              <h2 class="card-title">4. 자금관리</h2>
               <p class="card-desc">동업 사내 유보금(날짜별 매장 입금 자동 반영), 배당·회사 지출·선지출 정산</p>
             </div>
             <div class="card-footer">
@@ -148,11 +171,11 @@
           </button>
         </div>
 
-        <!-- 하단 4~6번 -->
+        <!-- 하단 5~7번 -->
         <div class="menu-grid menu-grid-3" id="homeMenuGridBottom">
           <button type="button" class="menu-card card-factory" data-module="factory">
             <div class="card-top">
-              <span class="card-num">04</span>
+              <span class="card-num">05</span>
               <span class="card-badge" id="badge-factory">공장 작업지시</span>
             </div>
             <div class="card-icon-wrap">
@@ -163,8 +186,8 @@
               </svg>
             </div>
             <div class="card-body">
-              <h2 class="card-title">4. 공장 발주 대시보드</h2>
-              <p class="card-desc" id="desc-factory">1번 발주 매장·디자인·색상별 수량 자동 연동, 선착순 작업 체크 및 일별 공장 발주서 관리</p>
+              <h2 class="card-title">5. 공장 발주 대시보드</h2>
+              <p class="card-desc" id="desc-factory">1번 신상·2번 발주 디자인·색상별 수량 자동 연동, 선착순 작업 체크 및 일별 공장 발주서 관리</p>
             </div>
             <div class="card-footer">
               <span class="card-stat" id="stat-factory">디자인 0개 · 작업지시 0장</span>
@@ -174,7 +197,7 @@
 
           <button type="button" class="menu-card card-strategy" data-module="strategy">
             <div class="card-top">
-              <span class="card-num">05</span>
+              <span class="card-num">06</span>
               <span class="card-badge">33 Slides 전략</span>
             </div>
             <div class="card-icon-wrap">
@@ -186,7 +209,7 @@
               </svg>
             </div>
             <div class="card-body">
-              <h2 class="card-title">5. 사업전략 보고서</h2>
+              <h2 class="card-title">6. 사업전략 보고서</h2>
               <p class="card-desc">대만·홍콩 수출 혁신 전략, 시장 분석, 손익·예산 시뮬레이터 프레젠테이션</p>
             </div>
             <div class="card-footer">
@@ -197,7 +220,7 @@
 
           <button type="button" class="menu-card card-checklist" data-module="checklist">
             <div class="card-top">
-              <span class="card-num">06</span>
+              <span class="card-num">07</span>
               <span class="card-badge">소싱·수출 실무</span>
             </div>
             <div class="card-icon-wrap">
@@ -211,7 +234,7 @@
               </svg>
             </div>
             <div class="card-body">
-              <h2 class="card-title">6. 수출 체크리스트</h2>
+              <h2 class="card-title">7. 수출 체크리스트</h2>
               <p class="card-desc">중국 의류 소싱 점검, 실시간 환율·마진 계산기 및 공장·거래처 CRM 관리</p>
             </div>
             <div class="card-footer">
@@ -240,12 +263,13 @@
         </button>
 
         <nav class="ws-tabs" aria-label="대시보드 빠른 전환">
-          <button type="button" class="ws-tab" data-nav="order"><span class="tab-num">1</span> 발주</button>
-          <button type="button" class="ws-tab" data-nav="store-ledger"><span class="tab-num">2</span> 매장 입출금</button>
-          <button type="button" class="ws-tab" data-nav="partnership"><span class="tab-num">3</span> 자금관리</button>
-          <button type="button" class="ws-tab" data-nav="factory"><span class="tab-num">4</span> 공장 발주</button>
-          <button type="button" class="ws-tab" data-nav="strategy"><span class="tab-num">5</span> 사업전략</button>
-          <button type="button" class="ws-tab" data-nav="checklist"><span class="tab-num">6</span> 수출 체크</button>
+          <button type="button" class="ws-tab" data-nav="new-arrivals"><span class="tab-num">1</span> 신상</button>
+          <button type="button" class="ws-tab" data-nav="order"><span class="tab-num">2</span> 발주</button>
+          <button type="button" class="ws-tab" data-nav="store-ledger"><span class="tab-num">3</span> 매장 입출금</button>
+          <button type="button" class="ws-tab" data-nav="partnership"><span class="tab-num">4</span> 자금관리</button>
+          <button type="button" class="ws-tab" data-nav="factory"><span class="tab-num">5</span> 공장 발주</button>
+          <button type="button" class="ws-tab" data-nav="strategy"><span class="tab-num">6</span> 사업전략</button>
+          <button type="button" class="ws-tab" data-nav="checklist"><span class="tab-num">7</span> 수출 체크</button>
         </nav>
       </div>
 
@@ -297,7 +321,7 @@
       </div>
 
       <p class="modal-desc" id="pinLoginDesc">
-        본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력해 주세요. (공장 계정은 4번 공장 발주 작업내역 열람 전용입니다)
+        본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력해 주세요. (공장 계정은 5번 공장 발주 작업내역 열람 전용입니다)
       </p>
 
       <div class="pin-author-grid pin-author-grid-4" id="pinAuthorGrid">
@@ -415,7 +439,7 @@
       <div class="modal-header">
         <div>
           <span class="modal-eyebrow">ALL MODULES AUDIT LOG</span>
-          <h3 id="activityModalTitle">통합 작업자 활동 이력 (1~6번 전체)</h3>
+          <h3 id="activityModalTitle">통합 작업자 활동 이력 (1~7번 전체)</h3>
         </div>
         <button type="button" class="modal-close" data-close-modal="activityModal" aria-label="닫기">✕</button>
       </div>
@@ -430,12 +454,13 @@
         </select>
         <select id="activityFilterModule">
           <option value="ALL">전체 대시보드</option>
-          <option value="order">1. 발주 대시보드</option>
-          <option value="store-ledger">2. 매장별 입출금</option>
-          <option value="partnership">3. 자금관리</option>
-          <option value="factory">4. 공장 발주 대시보드</option>
-          <option value="strategy">5. 사업전략 보고서</option>
-          <option value="checklist">6. 수출 체크리스트</option>
+          <option value="new-arrivals">1. 신상 대시보드</option>
+          <option value="order">2. 발주 대시보드</option>
+          <option value="store-ledger">3. 매장별 입출금</option>
+          <option value="partnership">4. 자금관리</option>
+          <option value="factory">5. 공장 발주 대시보드</option>
+          <option value="strategy">6. 사업전략 보고서</option>
+          <option value="checklist">7. 수출 체크리스트</option>
           <option value="portal">통합 메인</option>
         </select>
         <span id="activityCountSummary" class="activity-summary-text">총 0건</span>
@@ -459,7 +484,7 @@
       </div>
 
       <p class="modal-desc">
-        버그나 실수가 생겨도 1~6번 대시보드 전체(발주·입출금·자금·공장·체크리스트·비밀번호)를 원하는 시점으로 안전하게 되돌릴 수 있습니다.
+        버그나 실수가 생겨도 1~7번 대시보드 전체(신상·발주·입출금·자금·공장·체크리스트·비밀번호)를 원하는 시점으로 안전하게 되돌릴 수 있습니다.
         복원 직전에는 현재 상태도 자동으로 안전 백업됩니다.
       </p>
 
@@ -609,8 +634,8 @@
   <!-- 토스트 알림 -->
   <div id="portalToast" class="portal-toast" hidden></div>
 
-  <script src="assets/lumie-bridge.js?v=20261207d"></script>
-  <script src="assets/lumie-cloud.js"></script>
-  <script src="assets/lumie-portal.js?v=20261210c"></script>
+  <script src="assets/lumie-bridge.js?v=20261219a"></script>
+  <script src="assets/lumie-cloud.js?v=20261219a"></script>
+  <script src="assets/lumie-portal.js?v=20261219a"></script>
 </body>
 </html>

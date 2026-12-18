@@ -1978,7 +1978,7 @@
       const target = state.reserveDeposits.find(item => item.id === id);
       if (!target) return;
       if (target.autoSynced) {
-        showToast('매장 입금 자동연동 내역은 2번 매장별 입출금에서 수정/삭제할 수 있습니다.');
+        showToast('매장 입금 자동연동 내역은 3번 매장별 입출금에서 수정/삭제할 수 있습니다.');
         return;
       }
 
@@ -2745,7 +2745,7 @@
       if (periodDeposits.length === 0) {
         depositListEl.innerHTML = `
           <div class="py-10 text-center text-xs text-slate-400">
-            기록된 추가 입금 내역이 없습니다.<br />2번 매장별 입출금에 입금을 등록하거나 상단의 <span class="text-emerald-600 font-medium">+ 유보금 입금</span>을 이용해 보세요.
+            기록된 추가 입금 내역이 없습니다.<br />3번 매장별 입출금에 입금을 등록하거나 상단의 <span class="text-emerald-600 font-medium">+ 유보금 입금</span>을 이용해 보세요.
           </div>
         `;
       } else {
@@ -2765,9 +2765,9 @@
                     type="button"
                     onclick="window.LumieBridge?.requestOpenModule('store-ledger')"
                     class="text-[11px] font-semibold text-emerald-700 bg-white border border-emerald-200 hover:bg-emerald-50 px-2 py-0.5 rounded-md"
-                    title="2번 매장별 입출금에서 확인"
+                    title="3번 매장별 입출금에서 확인"
                   >
-                    2번 입출금
+                    3번 입출금
                   </button>`
                 : `<button
                     onclick="deleteReserveDeposit('${item.id}')"
@@ -2957,7 +2957,7 @@
           date: item.date || '',
           order: idx,
           category: item.autoSynced ? '매장입금(자동)' : '유보금 입금',
-          subLabel: item.autoSynced ? '2번 매장별 입출금 연동' : '회사 계좌 입금',
+          subLabel: item.autoSynced ? '3번 매장별 입출금 연동' : '회사 계좌 입금',
           title: item.memo || '유보금 입금',
           inAmount: Number(item.amount) || 0,
           outAmount: 0,
@@ -3191,7 +3191,7 @@
                     onclick="window.LumieBridge?.requestOpenModule('store-ledger')"
                     class="text-[11px] text-emerald-700 hover:underline font-semibold"
                   >
-                    2번 입출금
+                    3번 입출금
                   </button>`
                 : `<button
                     onclick="deleteLedgerEntry('${entry.sourceType}', '${entry.id}')"
@@ -3610,7 +3610,7 @@
         ) {
           syncAndReloadPartnership(
             msg.type === 'lumie:partnership-updated' && msg.reason === 'store-payments-synced'
-              ? '2번 매장별 입금 내역이 날짜별 유보금 입금에 자동 반영되었습니다.'
+              ? '3번 매장별 입금 내역이 날짜별 유보금 입금에 자동 반영되었습니다.'
               : ''
           );
         }

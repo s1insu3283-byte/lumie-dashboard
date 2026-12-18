@@ -32,11 +32,12 @@ interface QuickOrderBarProps {
   selectedGarmentId: string | null;
   garmentOrderQtyMap: Record<string, number>; // 디자인별 전체 매장 누적 주문 수량
   onSelectGarment: (garmentId: string) => void;
-  onAddGarment: (name: string) => void;
   onDeleteGarment: (garmentId: string) => void;
+  onOpenNewArrivals: (garmentId?: string | null, tab?: 'spec' | 'media' | 'cost') => void;
 
   currentUnitPrice: number; // 실시간 1벌 공급 단가
   colorVariants: ColorVariant[]; // 색상 및 수량 리스트
+  onUpdateColorQty: (variantId: string, qty: number) => void;
 
   onApplyBatchOrdersToStore: (
     orders: Array<Omit<StoreOrder, 'id'>>,
@@ -63,11 +64,12 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
   selectedGarmentId,
   garmentOrderQtyMap,
   onSelectGarment,
-  onAddGarment,
   onDeleteGarment,
+  onOpenNewArrivals,
 
   currentUnitPrice,
   colorVariants,
+  onUpdateColorQty,
   onApplyBatchOrdersToStore,
 
   activeColor,
@@ -85,10 +87,8 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
   const [newStoreName, setNewStoreName] = useState('');
   const [showAllStores, setShowAllStores] = useState(false);
 
-  // 2단계 디자인 검색 및 의류 추가 폼 상태
+  // 2단계 디자인 검색 상태 (신규 의류 등록은 1번 신상 대시보드에서 일원화 관리)
   const [garmentSearchQuery, setGarmentSearchQuery] = useState('');
-  const [showAddGarment, setShowAddGarment] = useState(false);
-  const [newGarmentName, setNewGarmentName] = useState('');
 
   // 토스트 메시지 상태
   const [appliedToast, setAppliedToast] = useState<string | null>(null);
@@ -161,14 +161,6 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
     setShowAddStore(false);
   };
 
-  const handleGarmentSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newGarmentName.trim()) return;
-    onAddGarment(newGarmentName.trim());
-    setNewGarmentName('');
-    setShowAddGarment(false);
-  };
-
   const handleApplyAllColors = async (openDashboardImmediately: boolean) => {
     if (!activeStore) {
       alert('주문을 적용할 거래처(매장)를 먼저 선택해 주세요.');
@@ -190,7 +182,7 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
 
     const ok = await confirm({
       title: '매장 발주 등록을 다시 한 번 확인해 주세요',
-      message: '발주 등록 시 2번 매장별 입출금(출고 금액)과 4번 공장 발주 대시보드(색상별 수량)에 자동 반영됩니다.',
+      message: '발주 등록 시 3번 매장별 입출금(출고 금액)과 5번 공장 발주 대시보드(색상별 수량)에 자동 반영됩니다.',
       rows: [
         { label: '작업자', value: currentAuthor },
         { label: '대상 매장', value: activeStore.name },
@@ -228,7 +220,7 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
 
     if (!openDashboardImmediately) {
       setAppliedToast(
-        `[${activeStore.name}] '${activeGarment.name}' 총 ${totalQuantity.toLocaleString()}장 (${formatCurrency(totalGrandAmount)}원) 발주 완료 · 2번 입출금 & 4번 공장발주 자동반영! (작업자: ${currentAuthor})`
+        `[${activeStore.name}] '${activeGarment.name}' 총 ${totalQuantity.toLocaleString()}장 (${formatCurrency(totalGrandAmount)}원) 발주 완료 · 3번 입출금 & 5번 공장발주 자동반영! (작업자: ${currentAuthor})`
       );
       setTimeout(() => setAppliedToast(null), 4500);
     }
@@ -459,7 +451,7 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
                 </span>
               </div>
               <p className="text-[12px] text-[#6b7280] dark:text-[#94a3b8] mt-0.5">
-                이름에 <strong>조끼</strong>, <strong>티</strong>, <strong>바지</strong>, <strong>잠바</strong>가 들어가면 그림 아이콘이 자동 적용됩니다.
+                <strong>1번 신상 대시보드</strong>에서 등록한 의류·컬러·공급단가가 실시간 자동 연동됩니다.
               </p>
             </div>
           </div>
@@ -488,48 +480,14 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
 
             <button
               type="button"
-              onClick={() => setShowAddGarment(!showAddGarment)}
-              className="text-[12px] font-medium text-[#111827] dark:text-[#f8fafc] flex items-center gap-1 bg-white dark:bg-[#1e293b] hover:bg-[#f3f4f6] dark:hover:bg-[#263348] px-2.5 py-1.5 rounded-[6px] border border-[#d1d5db] dark:border-[#475569] transition cursor-pointer"
+              onClick={() => onOpenNewArrivals(null, 'spec')}
+              className="text-[12px] font-bold text-[#a64d6d] flex items-center gap-1 bg-[#fdf0f4] hover:bg-[#fae2ea] px-2.5 py-1.5 rounded-[6px] border border-[#ebc8d5] transition cursor-pointer"
+              title="신규 의류 등록은 1번 신상 대시보드에서 진행하면 2번 발주와 5번 공장에 자동 연동됩니다"
             >
-              <Plus size={13} />
-              <span>새 의류 추가</span>
+              <span>✨ 1번 신상에서 등록 →</span>
             </button>
           </div>
         </div>
-
-        {showAddGarment && (
-          <form
-            onSubmit={handleGarmentSubmit}
-            className="flex flex-col sm:flex-row gap-2 mb-3 p-3 bg-[#f9fafb] dark:bg-[#162032] rounded-[8px] border border-[#e5e7eb] dark:border-[#334155] animate-fadeIn"
-          >
-            <div className="flex-1 flex items-center gap-2 bg-white dark:bg-[#0f172a] px-3 py-1.5 rounded-[6px] border border-[#d1d5db] dark:border-[#475569]">
-              <GarmentIcon name={newGarmentName || '의류'} size={17} showBadge={true} />
-              <input
-                type="text"
-                value={newGarmentName}
-                onChange={(e) => setNewGarmentName(e.target.value)}
-                placeholder="추가할 의류명 (예: 오리털 패딩 조끼, 20수 면 반팔티, 밴딩 슬랙스 바지, 윈드브레이커 잠바)"
-                className="flex-1 text-[13px] bg-transparent text-[#111827] dark:text-[#f8fafc] focus:outline-none"
-                autoFocus
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="submit"
-                className="px-3.5 py-1.5 text-[12.5px] font-semibold rounded-[6px] bg-[#1e293b] hover:bg-[#0f172a] dark:bg-[#3b82f6] dark:hover:bg-[#2563eb] text-white transition cursor-pointer"
-              >
-                등록
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowAddGarment(false)}
-                className="px-3 py-1.5 text-[12.5px] font-medium rounded-[6px] border border-[#d1d5db] dark:border-[#475569] bg-white dark:bg-[#1e293b] text-[#374151] dark:text-[#e2e8f0] hover:bg-[#f3f4f6] cursor-pointer"
-              >
-                취소
-              </button>
-            </div>
-          </form>
-        )}
 
         <div className="flex flex-wrap gap-1.5">
           {visibleGarments.length === 0 ? (
@@ -638,7 +596,7 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
                 </h3>
               </div>
               <p className="text-[12px] text-[#4b5563] mt-0.5">
-                색상을 클릭하면 글씨와 아래 원단 계산기가 선택한 색상으로 즉시 변경됩니다.
+                각 색상의 발주 수량을 직접 입력한 뒤 발주 적용 시 <strong>3번 매장별 입출금</strong>과 <strong>5번 공장 발주</strong>에 자동 반영됩니다.
               </p>
             </div>
           </div>
@@ -701,7 +659,7 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
               {colorVariants.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="py-8 text-center text-[#6b7280]">
-                    등록된 색상이 없습니다. 아래 원가계산기에서 색상을 추가해 주세요.
+                    등록된 색상이 없습니다. 1번 신상 대시보드에서 색상을 추가해 주세요.
                   </td>
                 </tr>
               ) : (
@@ -747,8 +705,22 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3.5 text-right font-bold text-[#111827]">
-                        {cv.qty.toLocaleString()} 장
+                      <td className="py-2 px-3.5 text-right font-bold text-[#111827]" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <input
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={cv.qty}
+                            onChange={(e) => {
+                              const nextVal = Math.max(0, Math.round(Number(e.target.value) || 0));
+                              onUpdateColorQty(cv.id, nextVal);
+                            }}
+                            aria-label={`${cv.color} 발주 수량`}
+                            className="w-20 px-2 py-1 text-right text-[13px] font-extrabold rounded-[6px] border border-[#cbd5e1] bg-white text-[#111827] focus:outline-none focus:border-[#2563eb] tabular-nums"
+                          />
+                          <span className="text-[12px] text-[#6b7280] font-semibold">장</span>
+                        </div>
                       </td>
                       <td className="py-2.5 px-3.5 text-right text-[#6b7280]">
                         {formatCurrency(currentUnitPrice)} 원

@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { CostItem } from './types';
 import { Store, Garment, StoreOrder, GarmentCostData } from './types/store';
 import { PRESETS, Preset } from './presets';
 import { Header } from './components/Header';
@@ -7,10 +6,6 @@ import { StoreSidebar } from './components/StoreSidebar';
 import { QuickOrderBar } from './components/QuickOrderBar';
 import { StoreDashboard } from './components/StoreDashboard';
 import { MonthlyProfitDashboard } from './components/MonthlyProfitDashboard';
-import { OrderSettings } from './components/OrderSettings';
-import { CostTable } from './components/CostTable';
-import { CostChart } from './components/CostChart';
-import { PricingSection } from './components/PricingSection';
 import { PrintQuotationModal } from './components/PrintQuotationModal';
 import { MobileConnectModal } from './components/MobileConnectModal';
 import { useConfirm } from './components/ConfirmModal';
@@ -29,6 +24,7 @@ import {
   LinkedStoreImpact,
   logOrderActivity,
   notifyOrderDataChanged,
+  openNewArrivalsModule,
 } from './utils/lumieSync';
 import { AlertTriangle, Calculator, Pencil, X } from 'lucide-react';
 
@@ -215,7 +211,7 @@ export const App: React.FC = () => {
     return INITIAL_GARMENT_COSTS;
   });
 
-  // 다른 기기에서 클라우드 동기화 또는 백업 복원 수신 시 React 상태 즉시 갱신
+  // 다른 기기 클라우드 동기화, 백업 복원, 또는 1번 신상 대시보드 연동 시 React 상태 즉시 갱신 (무한 루프 방지)
   const reloadFromLocalStorage = useCallback(() => {
     suppressCloudPushRef.current = true;
     try {
@@ -224,7 +220,18 @@ export const App: React.FC = () => {
       const sRecent = localStorage.getItem(RECENT_STORES_KEY);
       if (sRecent) setRecentStoreIds(JSON.parse(sRecent));
       const sGarments = localStorage.getItem(GARMENTS_KEY);
-      if (sGarments) setGarments(JSON.parse(sGarments));
+      if (sGarments) {
+        const parsedGarments: Garment[] = JSON.parse(sGarments);
+        setGarments(parsedGarments);
+        const preferredId = localStorage.getItem(SELECTED_GARMENT_KEY);
+        if (preferredId && parsedGarments.some((g) => g.id === preferredId)) {
+          setSelectedGarmentId(preferredId);
+        } else if (parsedGarments.length > 0) {
+          setSelectedGarmentId((prev) =>
+            prev && parsedGarments.some((g) => g.id === prev) ? prev : parsedGarments[0].id
+          );
+        }
+      }
       const sOrders = localStorage.getItem(ORDERS_KEY);
       if (sOrders) setOrders(JSON.parse(sOrders));
       const sCosts = localStorage.getItem(GARMENT_COSTS_KEY);
@@ -234,16 +241,25 @@ export const App: React.FC = () => {
     }
     setTimeout(() => {
       suppressCloudPushRef.current = false;
-    }, 150);
+    }, 200);
   }, []);
 
   useEffect(() => {
     const refreshAuthor = () => setCurrentAuthor(getCurrentOperator());
     const onMsg = (e: MessageEvent) => {
       if (e.data && e.data._lumie) {
-        if (e.data.type === 'lumie:author-changed' || e.data.type === 'lumie:module-activated') {
+        if (e.data.type === 'lumie:author-changed') {
           setCurrentAuthor(e.data.author || getCurrentOperator());
-        } else if (e.data.type === 'lumie:cloud-pulled') {
+        } else if (
+          e.data.type === 'lumie:module-activated' ||
+          e.data.type === 'lumie:cloud-pulled' ||
+          e.data.type === 'lumie:new-arrivals-updated' ||
+          (e.data.type === 'lumie:order-updated' &&
+            (e.data.reason === 'new-arrival-added' ||
+              e.data.reason === 'new-arrival-updated' ||
+              e.data.reason === 'new-arrival-deleted'))
+        ) {
+          if (e.data.author) setCurrentAuthor(e.data.author);
           reloadFromLocalStorage();
         }
       }
@@ -522,8 +538,8 @@ export const App: React.FC = () => {
       '매장 삭제',
       `'${store.name}' 매장 삭제 (주문 ${orderCount}건${
         alsoDeleteLinked && (impact.ledgerExists || impact.factoryExists)
-          ? ' · 2번 입출금/4번 공장 발주 동시 삭제'
-          : ' · 2번/4번 유지'
+          ? ' · 3번 입출금/5번 공장 발주 동시 삭제'
+          : ' · 3번/5번 유지'
       })`,
       null,
       op
@@ -541,44 +557,20 @@ export const App: React.FC = () => {
     setDeleteStoreModal(null);
   };
 
-  // 2단계: 의류 추가 핸들러 (→ 4번 공장 발주 디자인 자동 추가)
-  const handleAddGarment = (name: string) => {
-    const op = getCurrentOperator();
-    const newId = generateId();
-    const styleNo = `ST-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`;
-    const newGarment: Garment = { id: newId, name, createdBy: op };
-    setGarments((prev) => [...prev, newGarment]);
-
-    // 새 의류에 대한 원가 데이터 템플릿 생성
-    setGarmentCostsMap((prev) => ({
-      ...prev,
-      [newId]: {
-        productName: name,
-        styleNo,
-        clientName: '',
-        colorVariants: [
-          { id: generateId(), color: '블랙', qty: 50 },
-          { id: generateId(), color: '화이트', qty: 50 },
-        ],
-        orderQty: 100,
-        marginType: 'markup',
-        marginPercent: 35,
-        applyVat: true,
-        updatedBy: op,
-        items: [
-          { id: generateId(), name: '메인 원단', category: 'fabric', unit: '야드(yd)', price: 6500, qty: 1.5, lossPercent: 5, notes: '원단 로스 5%' },
-          { id: generateId(), name: '봉제 공임', category: 'labor', unit: '건', price: 4500, qty: 1, lossPercent: 0, notes: '기본 공임' },
-          { id: generateId(), name: '부자재 세트 (라벨/택)', category: 'submaterial', unit: '세트', price: 500, qty: 1, lossPercent: 0, notes: '' },
-          { id: generateId(), name: '개별 포장 폴리백', category: 'packaging', unit: '개', price: 250, qty: 1, lossPercent: 0, notes: '' },
-        ],
-      },
-    }));
-
-    setSelectedGarmentId(newId);
-    setActiveColor('블랙');
-    syncDesignToFactory({ id: newId, name, code: styleNo, colors: ['블랙', '화이트'] }, op);
-    logOrderActivity('의류 디자인 추가', `'${name}' 의류 디자인 등록 (4번 공장발주 자동연동)`, null, op);
-  };
+  // 3단계 색상별 발주 수량 인라인 수정 핸들러
+  const handleUpdateColorQty = useCallback(
+    (variantId: string, qty: number) => {
+      const nextVariants = (currentGarmentCost.colorVariants || []).map((cv) =>
+        cv.id === variantId ? { ...cv, qty } : cv
+      );
+      const nextTotal = nextVariants.reduce((sum, cv) => sum + (cv.qty || 0), 0);
+      updateCurrentCostData({
+        colorVariants: nextVariants,
+        orderQty: Math.max(1, nextTotal),
+      });
+    },
+    [currentGarmentCost.colorVariants, updateCurrentCostData]
+  );
 
   const handleDeleteGarment = async (id: string) => {
     const target = garments.find((g) => g.id === id);
@@ -660,37 +652,6 @@ export const App: React.FC = () => {
     const op = getCurrentOperator();
     setOrders((prev) => prev.filter((o) => o.id !== orderId));
     removeOrderFromLedger(orderId, op);
-  };
-
-  // 단가 계산기 항목 조작 핸들러
-  const handleAddItem = (newItem: Omit<CostItem, 'id'>) => {
-    const op = getCurrentOperator();
-    const itemWithId: CostItem = { ...newItem, id: generateId() };
-    updateCurrentCostData({
-      items: [...currentGarmentCost.items, itemWithId],
-      updatedBy: op,
-    });
-    logOrderActivity('원가 항목 추가', `${activeGarmentName} · ${newItem.name}`, newItem.price * newItem.qty, op);
-  };
-
-  const handleUpdateItem = (id: string, updates: Partial<CostItem>) => {
-    const op = getCurrentOperator();
-    updateCurrentCostData({
-      items: currentGarmentCost.items.map((item) => (item.id === id ? { ...item, ...updates } : item)),
-      updatedBy: op,
-    });
-  };
-
-  const handleDeleteItem = (id: string) => {
-    const op = getCurrentOperator();
-    const target = currentGarmentCost.items.find((i) => i.id === id);
-    updateCurrentCostData({
-      items: currentGarmentCost.items.filter((item) => item.id !== id),
-      updatedBy: op,
-    });
-    if (target) {
-      logOrderActivity('원가 항목 삭제', `${activeGarmentName} · ${target.name}`, null, op);
-    }
   };
 
   // 상단 샘플 프리셋 선택 시: 2단계 의류 종류 디자인도 실시간으로 함께 변경/추가 및 선택
@@ -828,14 +789,14 @@ export const App: React.FC = () => {
       ? '월별 당기 순이익 · 디자인별 손익 현황'
       : activeStoreDashboard
       ? `${activeStoreDashboard.name} 발주 현황`
-      : '전체 현황 · 의류 원가 및 발주 대시보드';
+      : '2. 매장별 발주 대시보드 (1번 신상 자동연동)';
 
   const headerSubtitle =
     activeView === 'monthly-profit'
       ? '모든 디자인별 총 제작 원가 · 총 공급가액 · 월별 당기 순이익 자동 집계'
       : activeStoreDashboard
       ? '매장별 발주 내역 조회 및 수동 주문 추가'
-      : '실수 방지 정밀 원가 산출 · 거래처별 실시간 발주 관리';
+      : '1번 신상 대시보드 연동 의류·정밀단가 기반 실시간 매장 발주 관리';
 
   return (
     <div className="h-screen w-full flex overflow-hidden bg-[#f5f7fa] dark:bg-[#0f172a] text-[#111827] dark:text-[#f8fafc] transition-colors">
@@ -931,10 +892,11 @@ export const App: React.FC = () => {
                   selectedGarmentId={selectedGarmentId}
                   garmentOrderQtyMap={garmentOrderQtyMap}
                   onSelectGarment={(id) => setSelectedGarmentId(id)}
-                  onAddGarment={handleAddGarment}
                   onDeleteGarment={handleDeleteGarment}
+                  onOpenNewArrivals={(gid, tab) => openNewArrivalsModule(gid, tab)}
                   currentUnitPrice={sellingPrice}
                   colorVariants={currentGarmentCost.colorVariants || []}
+                  onUpdateColorQty={handleUpdateColorQty}
                   onApplyBatchOrdersToStore={handleApplyBatchOrdersToStore}
                   activeColor={activeColor}
                   onSelectColor={setActiveColor}
@@ -943,76 +905,71 @@ export const App: React.FC = () => {
                   currentAuthor={currentAuthor}
                 />
 
-                {/* 아래쪽으로 배치된 의류 상세 원가 계산기 영역 */}
-                <div className="space-y-4 pt-1">
-                  <div className="flex items-center justify-between border-b border-[#e5e7eb] dark:border-[#334155] pb-3">
+                {/* 1번 신상 대시보드로 이전된 정밀 원가 계산기 요약 안내 카드 */}
+                <div className="bg-white dark:bg-[#1e293b] border border-[#e5e7eb] dark:border-[#334155] rounded-[12px] p-4 sm:p-5 shadow-[0_1px_2px_rgba(15,23,42,0.05)] mt-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e5e7eb] dark:border-[#334155]">
                     <div className="flex items-center gap-2.5">
                       <div
-                        className="p-2 text-white rounded-[8px] transition-colors"
+                        className="p-2 text-white rounded-[8px] transition-colors shrink-0"
                         style={{ backgroundColor: activeColorTheme.displayText }}
                       >
                         <Calculator size={17} />
                       </div>
                       <div>
-                        <h2 className="text-[15px] font-extrabold text-[#111827] dark:text-[#f8fafc] flex items-center gap-2 flex-wrap">
-                          <span>루미 (LUMIE) 의류 정밀 원가 계산기</span>
+                        <h2 className="text-[14.5px] font-extrabold text-[#111827] dark:text-[#f8fafc] flex items-center gap-2 flex-wrap">
+                          <span>확정 원가 · 공급단가 요약</span>
                           <span
-                            className="text-[11.5px] font-bold px-2.5 py-0.5 rounded-full border transition-colors"
+                            className="text-[11.5px] font-bold px-2.5 py-0.5 rounded-full border"
                             style={{
                               backgroundColor: activeColorTheme.bgLight,
                               color: activeColorTheme.displayText,
                               borderColor: activeColorTheme.border,
                             }}
                           >
-                            선택 디자인: {activeGarmentName} ({activeColorTheme.name})
+                            {activeGarmentName} ({currentGarmentCost.styleNo || '-'})
                           </span>
                         </h2>
                         <p className="text-[12px] text-[#6b7280] dark:text-[#94a3b8]">
-                          원단 요척, 공임, 부자재 단가 및 로스율을 입력하면 상단 발주 단가에 실시간 자동 반영됩니다.
+                          의류 원단 및 정밀 원가 계산기는 <strong>1번 신상 대시보드</strong>로 이전되어 실시간 자동 연동됩니다.
                         </p>
                       </div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openNewArrivalsModule(selectedGarmentId, 'cost')}
+                      className="px-3.5 py-2 rounded-[8px] text-[12.5px] font-bold text-white bg-[#a64d6d] hover:bg-[#8e3d5b] transition cursor-pointer shrink-0"
+                    >
+                      🧮 1번 신상에서 정밀 원가·컬러 수정 →
+                    </button>
                   </div>
 
-                  {/* 기본 생산/견적 정보 */}
-                  <OrderSettings
-                    productName={currentGarmentCost.productName}
-                    styleNo={currentGarmentCost.styleNo}
-                    clientName={currentGarmentCost.clientName}
-                    orderQty={currentGarmentCost.orderQty}
-                    applyVat={currentGarmentCost.applyVat}
-                    colorVariants={currentGarmentCost.colorVariants || []}
-                    onUpdate={(fields) => updateCurrentCostData(fields)}
-                    activeColor={activeColor}
-                    onSelectColor={setActiveColor}
-                  />
-
-                  {/* 원가 명세 테이블 (선택 색상 연동) */}
-                  <CostTable
-                    items={currentGarmentCost.items}
-                    onAddItem={handleAddItem}
-                    onUpdateItem={handleUpdateItem}
-                    onDeleteItem={handleDeleteItem}
-                    activeColor={activeColor}
-                  />
-
-                  {/* 원가 비중 도넛 차트 */}
-                  <div className="mb-5">
-                    <CostChart items={currentGarmentCost.items} />
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3.5 tabular-nums">
+                    <div className="rounded-[8px] p-3 bg-[#f9fafb] dark:bg-[#162032] border border-[#e5e7eb] dark:border-[#334155]">
+                      <div className="text-[11.5px] font-semibold text-[#6b7280] dark:text-[#94a3b8]">1벌 제조 원가</div>
+                      <div className="text-[16px] font-extrabold text-[#111827] dark:text-[#f8fafc] mt-0.5">
+                        {formatCurrency(unitCost)}원
+                      </div>
+                    </div>
+                    <div className="rounded-[8px] p-3 bg-[#fdf1e8] dark:bg-[#b86439]/15 border border-[#ecc9ab] dark:border-[#b86439]/40">
+                      <div className="text-[11.5px] font-semibold text-[#944c27] dark:text-[#fdba74]">1벌 공급 단가 (발주 기준)</div>
+                      <div className="text-[16px] font-extrabold text-[#b86439] dark:text-[#fb923c] mt-0.5">
+                        {formatCurrency(sellingPrice)}원
+                      </div>
+                    </div>
+                    <div className="rounded-[8px] p-3 bg-[#edf7f2] dark:bg-[#10b981]/15 border border-[#bce2d2] dark:border-[#10b981]/40">
+                      <div className="text-[11.5px] font-semibold text-[#2d6a4f] dark:text-[#6ee7b7]">1벌 예상 순이익</div>
+                      <div className="text-[16px] font-extrabold text-[#3c8669] dark:text-[#34d399] mt-0.5">
+                        {formatCurrency(sellingPrice - unitCost)}원
+                      </div>
+                    </div>
+                    <div className="rounded-[8px] p-3 bg-[#eef5fc] dark:bg-[#3b82f6]/15 border border-[#c5dcf3] dark:border-[#3b82f6]/40">
+                      <div className="text-[11.5px] font-semibold text-[#1d4ed8] dark:text-[#93c5fd]">전체 매장 누적 발주</div>
+                      <div className="text-[16px] font-extrabold text-[#2563eb] dark:text-[#60a5fa] mt-0.5">
+                        {selectedGarmentOrderStats.totalQty.toLocaleString()}장 ({selectedGarmentOrderStats.storeCount}매장)
+                      </div>
+                    </div>
                   </div>
-
-                  {/* 판매 단가 및 마진 시뮬레이션 (선택 디자인 전체 매장 주문 수량 자동 합산 반영) */}
-                  <PricingSection
-                    garmentName={activeGarmentName}
-                    unitCost={unitCost}
-                    orderedQty={selectedGarmentOrderStats.totalQty}
-                    orderedStoreCount={selectedGarmentOrderStats.storeCount}
-                    orderedRecordCount={selectedGarmentOrderStats.recordCount}
-                    marginType={currentGarmentCost.marginType}
-                    marginPercent={currentGarmentCost.marginPercent}
-                    applyVat={currentGarmentCost.applyVat}
-                    onUpdate={(fields) => updateCurrentCostData(fields)}
-                  />
                 </div>
               </>
             )}
@@ -1080,8 +1037,8 @@ export const App: React.FC = () => {
             </div>
 
             <p className="text-[12.5px] text-[#6b7280] dark:text-[#94a3b8] mb-3.5 leading-relaxed">
-              변경한 상호는 <strong className="text-[#111827] dark:text-[#f8fafc]">2번 매장별 입출금</strong>과{' '}
-              <strong className="text-[#111827] dark:text-[#f8fafc]">4번 공장 발주 대시보드</strong>에도 자동으로 함께 반영됩니다.
+              변경한 상호는 <strong className="text-[#111827] dark:text-[#f8fafc]">3번 매장별 입출금</strong>과{' '}
+              <strong className="text-[#111827] dark:text-[#f8fafc]">5번 공장 발주 대시보드</strong>에도 자동으로 함께 반영됩니다.
             </p>
 
             <form onSubmit={handleConfirmRenameStore} className="flex flex-col gap-3">
@@ -1192,7 +1149,7 @@ export const App: React.FC = () => {
             </div>
 
             <p className="text-[13px] text-[#6b7280] dark:text-[#94a3b8] mb-3.5 leading-relaxed">
-              1번 발주 대시보드의 매장과 주문 내역이 삭제됩니다. 아래 연동 대시보드 현황을 확인해 주세요.
+              2번 발주 대시보드의 매장과 주문 내역이 삭제됩니다. 아래 연동 대시보드 현황을 확인해 주세요.
             </p>
 
             {/* 영향도 요약 박스 */}
@@ -1208,14 +1165,14 @@ export const App: React.FC = () => {
                 </span>
               </div>
               <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">1번 발주 주문</span>
+                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">2번 발주 주문</span>
                 <span className="font-bold text-[#111827] dark:text-[#f8fafc] tabular-nums">
                   {deleteStoreModal.orderCount}건
                 </span>
               </div>
               <hr className="border-[#dc2626]/20 my-0.5" />
               <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">2번 매장별 입출금</span>
+                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">3번 매장별 입출금</span>
                 <span
                   className={`font-bold tabular-nums ${
                     deleteStoreModal.impact.ledgerBalance > 0
@@ -1231,7 +1188,7 @@ export const App: React.FC = () => {
                 </span>
               </div>
               <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">4번 공장 발주</span>
+                <span className="text-[#6b7280] dark:text-[#94a3b8] font-semibold">5번 공장 발주</span>
                 <span
                   className={`font-bold tabular-nums ${
                     deleteStoreModal.impact.factoryOrderCount > 0
@@ -1270,7 +1227,7 @@ export const App: React.FC = () => {
                 />
                 <div className="flex flex-col gap-0.5">
                   <span className="text-[12.5px] font-bold text-[#111827] dark:text-[#f8fafc]">
-                    2번 매장별 입출금 · 4번 공장 발주에서도 함께 삭제
+                    3번 매장별 입출금 · 5번 공장 발주에서도 함께 삭제
                   </span>
                   <span
                     className={`text-[11.5px] leading-snug ${
@@ -1303,7 +1260,7 @@ export const App: React.FC = () => {
                 {deleteStoreModal.alsoDeleteLinked &&
                 (deleteStoreModal.impact.ledgerExists || deleteStoreModal.impact.factoryExists)
                   ? '3개 대시보드에서 함께 삭제'
-                  : '1번 발주에서만 삭제'}
+                  : '2번 발주에서만 삭제'}
               </button>
             </div>
           </div>

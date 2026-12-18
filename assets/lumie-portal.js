@@ -6,21 +6,23 @@
   if (!B) return;
 
   const MODULE_PATHS = {
-    order: "modules/order/index.html",
-    "store-ledger": "modules/store-ledger/index.html",
-    partnership: "modules/partnership/index.html?v=20261207f",
-    factory: "modules/factory/index.html",
+    "new-arrivals": "modules/new-arrivals/index.html?v=20261219a",
+    order: "modules/order/index.html?v=20261219a",
+    "store-ledger": "modules/store-ledger/index.html?v=20261219a",
+    partnership: "modules/partnership/index.html?v=20261219a",
+    factory: "modules/factory/index.html?v=20261219a",
     strategy: "modules/strategy/index.html",
     checklist: "modules/checklist/index.html?v=20261210c",
   };
 
   const MODULE_TITLES = {
-    order: "1. 발주 대시보드",
-    "store-ledger": "2. 매장별 입출금",
-    partnership: "3. 자금관리",
-    factory: "4. 공장 발주 대시보드",
-    strategy: "5. 사업전략 보고서",
-    checklist: "6. 수출 체크리스트",
+    "new-arrivals": "1. 신상 대시보드",
+    order: "2. 발주 대시보드",
+    "store-ledger": "3. 매장별 입출금",
+    partnership: "4. 자금관리",
+    factory: "5. 공장 발주 대시보드",
+    strategy: "6. 사업전략 보고서",
+    checklist: "7. 수출 체크리스트",
   };
 
   const BACKUP_OWNER = "신인수";
@@ -139,15 +141,15 @@
     const tagline = $("homeHeroTagline");
     if (tagline) {
       tagline.textContent = isFactoryOnly
-        ? "공장 전용(열람 전용) 모드 · 4번 공장 발주 대시보드의 디자인별 공장 작업내역만 확인할 수 있습니다."
-        : "발주 · 매장 입출금 · 자금관리 · 공장 발주 · 사업전략 · 수출 체크리스트를 하나로";
+        ? "공장 전용(열람 전용) 모드 · 5번 공장 발주 대시보드의 디자인별 공장 작업내역만 확인할 수 있습니다."
+        : "신상 · 발주 · 매장 입출금 · 자금관리 · 공장 발주 · 사업전략 · 수출 체크리스트를 하나로";
     }
 
     const factoryDesc = $("desc-factory");
     if (factoryDesc) {
       factoryDesc.textContent = isFactoryOnly
         ? "디자인을 클릭하면 해당 디자인의 공장 작업내역만 깔끔하게 확인할 수 있습니다 (열람 전용)"
-        : "1번 발주 매장·디자인·색상별 수량 자동 연동, 선착순 작업 체크 및 일별 공장 발주서 관리";
+        : "1번 신상·2번 발주 디자인·색상별 수량 자동 연동, 선착순 작업 체크 및 일별 공장 발주서 관리";
     }
 
     document.querySelectorAll("[data-cta]").forEach((el) => {
@@ -167,6 +169,8 @@
     const isFactoryOnly = Boolean(B.getSessionAuthor() && B.isFactoryViewer(B.getSessionAuthor()));
 
     if (!isFactoryOnly) {
+      const naEl = $("stat-newarrival");
+      if (naEl) naEl.textContent = `신상 ${s.newArrivalCount}종 · 컬러 ${s.newArrivalColorCount}색`;
       $("stat-order").textContent = `매장 ${s.orderStoreCount}개 · 발주 ${s.orderCount}건`;
       $("stat-ledger").textContent = `매장 ${s.ledgerStoreCount}개 · 미수금 ${B.formatMoney(s.totalUnpaid)}`;
       $("stat-fund").textContent = `잔여 유보금 ${B.formatMoney(s.remainingReserve)}`;
@@ -206,11 +210,13 @@
 
     const sessionAuthor = B.getSessionAuthor();
     if (sessionAuthor && !B.canAccessModule(moduleId, sessionAuthor)) {
-      showToast("'공장' 작업자는 4번 공장 발주 대시보드(열람 전용)만 이용할 수 있습니다.");
+      showToast("'공장' 작업자는 5번 공장 발주 대시보드(열람 전용)만 이용할 수 있습니다.");
       moduleId = "factory";
     }
 
-    if (moduleId === "partnership") {
+    if (moduleId === "new-arrivals") {
+      if (typeof B.ensureNewArrivalsState === "function") B.ensureNewArrivalsState();
+    } else if (moduleId === "partnership") {
       B.syncStorePaymentsToPartnership();
     } else if (moduleId === "store-ledger") {
       B.ensureStoreLedgerState();
@@ -260,7 +266,7 @@
       return;
     }
     if (!B.canAccessModule(moduleId, sessionAuthor)) {
-      showToast("'공장' 작업자는 4번 공장 발주 대시보드(열람 전용)만 이용할 수 있습니다.");
+      showToast("'공장' 작업자는 5번 공장 발주 대시보드(열람 전용)만 이용할 수 있습니다.");
       openModuleDirect("factory");
       return;
     }
@@ -315,8 +321,8 @@
     $("pinLoginDesc").textContent =
       customDesc ||
       (pinTargetAuthor === B.FACTORY_VIEWER
-        ? "'공장' 계정은 4번 공장 발주 대시보드의 디자인별 공장 작업내역만 열람할 수 있습니다 (수정 불가)."
-        : "본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력하면, 1~6번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.");
+        ? "'공장' 계정은 5번 공장 발주 대시보드의 디자인별 공장 작업내역만 열람할 수 있습니다 (수정 불가)."
+        : "본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력하면, 1~7번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.");
 
     const loginInput = $("pinLoginInput");
     loginInput.value = "";
@@ -365,9 +371,9 @@
     refreshHomeSummary();
 
     if (B.isFactoryViewer(loggedInAuthor)) {
-      // 공장 전용 계정 로그인 시: 다른 대시보드는 차단하고 즉시 4번 공장 발주(열람전용)로 이동
+      // 공장 전용 계정 로그인 시: 다른 대시보드는 차단하고 즉시 5번 공장 발주(열람전용)로 이동
       if (nextMod && nextMod !== "factory") {
-        showToast("'공장' 계정은 4번 공장 발주 대시보드(열람 전용)만 접근할 수 있어 바로 이동합니다.");
+        showToast("'공장' 계정은 5번 공장 발주 대시보드(열람 전용)만 접근할 수 있어 바로 이동합니다.");
       } else {
         showToast("'공장(열람전용)'으로 로그인되었습니다.");
       }
@@ -457,7 +463,7 @@
     const container = $("activityListContainer");
 
     if (filtered.length === 0) {
-      container.innerHTML = `<div class="activity-empty">조건에 맞는 작업 이력이 아직 없습니다.<br />1~6번 대시보드에서 작업하면 작업자 이름과 함께 자동 기록됩니다.</div>`;
+      container.innerHTML = `<div class="activity-empty">조건에 맞는 작업 이력이 아직 없습니다.<br />1~7번 대시보드에서 작업하면 작업자 이름과 함께 자동 기록됩니다.</div>`;
       return;
     }
 
@@ -912,7 +918,7 @@
     const doLock = () => {
       B.logoutAuthor();
       showHome();
-      showToast("작업자 화면이 잠겼습니다. 1~6번 입장 시 비밀번호가 필요합니다.");
+      showToast("작업자 화면이 잠겼습니다. 1~7번 입장 시 비밀번호가 필요합니다.");
     };
     $("homeLockBtn").addEventListener("click", doLock);
     $("wsLockBtn").addEventListener("click", doLock);
@@ -979,7 +985,7 @@
         const filename = restoreBtn.dataset.restoreIcloud;
         if (
           !window.confirm(
-            `내 아이클라우드 백업 파일 '${filename}' 시점으로 1~6번 대시보드 전체를 복원할까요?\n(복원 직전 현재 상태는 브라우저 안전 백업에 자동 저장되며, 복원된 데이터는 다른 컴퓨터에도 즉시 반영됩니다)`
+            `내 아이클라우드 백업 파일 '${filename}' 시점으로 1~7번 대시보드 전체를 복원할까요?\n(복원 직전 현재 상태는 브라우저 안전 백업에 자동 저장되며, 복원된 데이터는 다른 컴퓨터에도 즉시 반영됩니다)`
           )
         ) {
           return;
@@ -1041,7 +1047,7 @@
       if (!file || !C) return;
       if (
         !window.confirm(
-          `'${file.name}' 백업 파일로 1~6번 대시보드 전체 데이터를 복원할까요?\n(복원 직전 현재 상태는 자동으로 브라우저 안전 백업에 저장됩니다)`
+          `'${file.name}' 백업 파일로 1~7번 대시보드 전체 데이터를 복원할까요?\n(복원 직전 현재 상태는 자동으로 브라우저 안전 백업에 저장됩니다)`
         )
       ) {
         return;
@@ -1070,7 +1076,7 @@
         const label = restoreBtn.dataset.backupLabel || "선택한 백업";
         if (
           !window.confirm(
-            `클라우드 백업 '${label}' 시점으로 1~6번 대시보드 전체를 복원할까요?\n(복원 직전 현재 상태는 브라우저 안전 백업에 자동 저장되며, 복원된 데이터는 다른 컴퓨터에도 즉시 반영됩니다)`
+            `클라우드 백업 '${label}' 시점으로 1~7번 대시보드 전체를 복원할까요?\n(복원 직전 현재 상태는 브라우저 안전 백업에 자동 저장되며, 복원된 데이터는 다른 컴퓨터에도 즉시 반영됩니다)`
           )
         ) {
           return;
@@ -1103,7 +1109,7 @@
       if (restoreBtn && C) {
         if (
           !window.confirm(
-            "선택한 브라우저 안전 백업 시점으로 1~6번 대시보드 전체를 복원할까요?\n(클라우드가 연결되어 있으면 다른 컴퓨터에도 함께 반영됩니다)"
+            "선택한 브라우저 안전 백업 시점으로 1~7번 대시보드 전체를 복원할까요?\n(클라우드가 연결되어 있으면 다른 컴퓨터에도 함께 반영됩니다)"
           )
         ) {
           return;
@@ -1184,8 +1190,8 @@
         updatePinAuthorBtns();
         $("pinLoginDesc").textContent =
           pinTargetAuthor === B.FACTORY_VIEWER
-            ? "'공장' 계정은 4번 공장 발주 대시보드의 디자인별 공장 작업내역만 열람할 수 있습니다 (수정 불가)."
-            : "본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력하면, 1~6번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.";
+            ? "'공장' 계정은 5번 공장 발주 대시보드의 디자인별 공장 작업내역만 열람할 수 있습니다 (수정 불가)."
+            : "본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력하면, 1~7번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.";
         $("pinLoginError").hidden = true;
         $("pinLoginInput").value = "";
         updatePinDots();
@@ -1266,6 +1272,7 @@
           showToast(`🔄 '${msg.author || "다른 기기"}'님이 저장한 최신 변경사항이 실시간 반영되었습니다!`);
         }
       } else if (
+        msg.type === "lumie:new-arrivals-updated" ||
         msg.type === "lumie:store-ledger-updated" ||
         msg.type === "lumie:partnership-updated" ||
         msg.type === "lumie:factory-updated" ||
@@ -1285,6 +1292,7 @@
   }
 
   // 초기화
+  if (typeof B.ensureNewArrivalsState === "function") B.ensureNewArrivalsState();
   B.ensureStoreLedgerState();
   B.ensureFactoryState();
   B.syncStorePaymentsToPartnership();

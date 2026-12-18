@@ -13,10 +13,11 @@
   const LOCAL_BACKUPS_KEY = "lumie_local_backups_v1";
   const DAILY_BACKUP_DATE_KEY = "lumie_last_daily_backup_date_v1";
 
-  // 1~6번 통합 대시보드 전체 데이터 키 (13개)
+  // 1~7번 통합 대시보드 전체 데이터 키 (14개)
   const SYNC_DATA_KEYS = [
     "lumie_auth_pins_v1",
     "lumie_activity_log_v1",
+    "lumie_new_arrivals_v1",
     "app_stores",
     "app_recent_store_ids",
     "app_garments",
@@ -312,6 +313,7 @@
         author: author || snapshot.exportedBy || "다른 기기",
         revision: revision !== null ? Number(revision) : Number(snapshot.revision || 0),
       });
+      b.broadcast({ type: "lumie:new-arrivals-updated", reason });
       b.broadcast({ type: "lumie:store-ledger-updated", reason });
       b.broadcast({ type: "lumie:partnership-updated", reason });
       b.broadcast({ type: "lumie:factory-updated", reason });
@@ -1095,6 +1097,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.lumie_backups TO anon, auth
       const msg = e.detail;
       if (!msg || !msg.type) return;
       if (
+        msg.type === "lumie:new-arrivals-updated" ||
         msg.type === "lumie:store-ledger-updated" ||
         msg.type === "lumie:partnership-updated" ||
         msg.type === "lumie:factory-updated" ||

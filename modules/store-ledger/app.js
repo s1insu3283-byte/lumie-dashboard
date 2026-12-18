@@ -1742,7 +1742,7 @@
     }
     if (pay !== 0) {
       rows.push({
-        label: "입금 금액 (3번 유보금 자동반영)",
+        label: "입금 금액 (4번 유보금 자동반영)",
         value: formatMoney(pay),
         sub: formatMoneyKoreanHint(pay),
         large: true,
@@ -1764,7 +1764,7 @@
     const ok = await askConfirm({
       title: isReturn ? "반품·차감 금액을 다시 확인해 주세요" : "출고·입금 금액을 다시 확인해 주세요",
       message: pay !== 0
-        ? "입금 금액은 3번 동업자금 관리의 유보금 입금 내역에도 날짜별로 자동 반영됩니다."
+        ? "입금 금액은 4번 자금관리의 유보금 입금 내역에도 날짜별로 자동 반영됩니다."
         : "입력하신 금액(자릿수)과 날짜가 정확한지 확인 후 등록해 주세요.",
       rows,
       confirmText: "금액 확인 · 등록"
@@ -1786,7 +1786,7 @@
     saveState();
     const detailParts = [];
     if (ship !== 0) detailParts.push(`출고 ${formatMoney(ship)}`);
-    if (pay !== 0) detailParts.push(`입금 ${formatMoney(pay)} (3번 유보금 자동반영)`);
+    if (pay !== 0) detailParts.push(`입금 ${formatMoney(pay)} (4번 유보금 자동반영)`);
     window.LumieBridge?.logActivity(
       "store-ledger",
       pay !== 0 ? "매장 입금 등록" : "매장 출고 등록",
@@ -1798,7 +1798,7 @@
     renderAll();
     showToast(
       pay !== 0
-        ? `거래 등록 완료 · 3번 자금관리 유보금 입금 내역(${date})에 자동 반영되었습니다!`
+        ? `거래 등록 완료 · 4번 자금관리 유보금 입금 내역(${date})에 자동 반영되었습니다!`
         : "거래 내역이 등록되었습니다."
     );
   }
@@ -2620,13 +2620,13 @@
     } else if (msg.type === "lumie:store-ledger-updated" || msg.type === "lumie:module-activated") {
       reloadFromStorageAndRender();
       if (msg.type === "lumie:store-ledger-updated" && msg.reason === "order-shipped") {
-        showToast(`1번 발주 대시보드에서 ${msg.storeName || "매장"} 출고 ${formatMoney(msg.totalShip || 0)}이 자동 반영되었습니다.`);
+        showToast(`2번 발주 대시보드에서 ${msg.storeName || "매장"} 출고 ${formatMoney(msg.totalShip || 0)}이 자동 반영되었습니다.`);
       } else if (msg.type === "lumie:store-ledger-updated" && msg.reason === "store-added") {
-        showToast(`1번 발주 대시보드에서 '${msg.storeName}' 매장이 자동 추가되었습니다.`);
+        showToast(`2번 발주 대시보드에서 '${msg.storeName}' 매장이 자동 추가되었습니다.`);
       } else if (msg.type === "lumie:store-ledger-updated" && msg.reason === "store-renamed") {
-        showToast(`1번 발주 대시보드에서 '${msg.oldName}' → '${msg.storeName}'(으)로 상호가 변경되었습니다.`);
+        showToast(`2번 발주 대시보드에서 '${msg.oldName}' → '${msg.storeName}'(으)로 상호가 변경되었습니다.`);
       } else if (msg.type === "lumie:store-ledger-updated" && msg.reason === "store-deleted") {
-        showToast(`1번 발주 대시보드에서 '${msg.storeName}' 매장이 연동 삭제되었습니다.`);
+        showToast(`2번 발주 대시보드에서 '${msg.storeName}' 매장이 연동 삭제되었습니다.`);
       }
     }
   });

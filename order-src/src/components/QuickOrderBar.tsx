@@ -1,10 +1,17 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Store, Garment, StoreOrder, ColorVariant } from '../types/store';
 import { formatCurrency } from '../utils/calculator';
 import { getColorTheme } from '../utils/colorTheme';
 import { getStoreRegion } from '../utils/storeRegion';
 import { GarmentIcon } from './GarmentIcon';
 import { getGarmentMeta } from '../utils/garmentType';
+import {
+  NewArrivalItemMedia,
+  ResolvedPhoto,
+  findMatchingNewArrival,
+  resolveDesignMainPhoto,
+  resolveColorPhoto,
+} from '../utils/newArrivalMedia';
 import { useConfirm } from './ConfirmModal';
 import {
   Building2,
@@ -17,6 +24,10 @@ import {
   ChevronDown,
   Sparkles,
   Pencil,
+  Camera,
+  ZoomIn,
+  X,
+  Star,
 } from 'lucide-react';
 
 interface QuickOrderBarProps {
@@ -29,6 +40,7 @@ interface QuickOrderBarProps {
   onOpenStoreDashboard: (storeId: string) => void;
 
   garments: Garment[];
+  newArrivals?: NewArrivalItemMedia[];
   selectedGarmentId: string | null;
   garmentOrderQtyMap: Record<string, number>; // 디자인별 전체 매장 누적 주문 수량
   onSelectGarment: (garmentId: string) => void;
@@ -61,6 +73,7 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
   onOpenStoreDashboard,
 
   garments,
+  newArrivals = [],
   selectedGarmentId,
   garmentOrderQtyMap,
   onSelectGarment,
@@ -93,8 +106,64 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
   // 토스트 메시지 상태
   const [appliedToast, setAppliedToast] = useState<string | null>(null);
 
+  // 3단계 신상 메인 사진 보기 모드 ('main' 기본값, 선택 색상에 별도 사진이 있을 때 전환 가능) + 확대 모달
+  const [photoViewMode, setPhotoViewMode] = useState<'main' | 'color'>('main');
+  const [zoomedPhoto, setZoomedPhoto] = useState<{
+    dataUrl: string;
+    title: string;
+    subtitle: string;
+  } | null>(null);
+
   const activeStore = stores.find((s) => s.id === selectedStoreId) || stores[0];
   const activeGarment = garments.find((g) => g.id === selectedGarmentId) || garments[0];
+
+  // 2단계 디자인이 바뀌면 3단계 미리보기를 항상 '신상 메인 사진'으로 초기화
+  useEffect(() => {
+    setPhotoViewMode('main');
+  }, [activeGarment?.id]);
+
+  // ESC 키로 사진 확대 모달 닫기
+  useEffect(() => {
+    if (!zoomedPhoto) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setZoomedPhoto(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [zoomedPhoto]);
+
+  // 2단계 칩 및 3단계 미리보기용 디자인별 메인 사진 맵
+  const garmentMainPhotoMap = useMemo(() => {
+    const map: Record<string, ResolvedPhoto | null> = {};
+    for (const g of garments) {
+      const matched = findMatchingNewArrival(newArrivals, g);
+      map[g.id] = resolveDesignMainPhoto(matched);
+    }
+    return map;
+  }, [garments, newArrivals]);
+
+  const activeNewArrival = useMemo(
+    () => findMatchingNewArrival(newArrivals, activeGarment),
+    [newArrivals, activeGarment]
+  );
+  const activeMainPhoto = useMemo(
+    () => resolveDesignMainPhoto(activeNewArrival),
+    [activeNewArrival]
+  );
+  const effectiveActiveColor = activeColor || colorVariants[0]?.color || '';
+  const activeColorPhoto = useMemo(
+    () => resolveColorPhoto(activeNewArrival, effectiveActiveColor),
+    [activeNewArrival, effectiveActiveColor]
+  );
+  const hasDistinctColorPhoto = Boolean(
+    activeColorPhoto &&
+      activeMainPhoto &&
+      activeColorPhoto.dataUrl !== activeMainPhoto.dataUrl
+  );
+  const displayedPhoto: ResolvedPhoto | null =
+    photoViewMode === 'color' && hasDistinctColorPhoto
+      ? activeColorPhoto
+      : activeMainPhoto;
 
   // 총합산 수량 및 총합산 금액
   const totalQuantity = colorVariants.reduce((sum, cv) => sum + (cv.qty || 0), 0);
@@ -513,11 +582,19 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
                   onClick={() => onSelectGarment(garment.id)}
                   className="px-2.5 py-1.5 text-[12.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <GarmentIcon
-                    name={garment.name}
-                    size={16}
-                    className={isSelected ? 'text-white' : undefined}
-                  />
+                  {garmentMainPhotoMap[garment.id]?.dataUrl ? (
+                    <img
+                      src={garmentMainPhotoMap[garment.id]!.dataUrl}
+                      alt={garment.name}
+                      className="w-5 h-5 rounded-[4px] object-cover border border-black/15 shrink-0 bg-white"
+                    />
+                  ) : (
+                    <GarmentIcon
+                      name={garment.name}
+                      size={16}
+                      className={isSelected ? 'text-white' : undefined}
+                    />
+                  )}
                   <span>{garment.name}</span>
                   <span
                     className={`text-[10px] px-1.5 py-[1px] rounded-full font-semibold ${
@@ -612,143 +689,281 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
           </span>
         </div>
 
-        {/* 빠른 색상 선택 칩 바 */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[12px] font-semibold text-[#374151] mr-1">색상 선택:</span>
-          {colorVariants.map((cv) => {
-            const cvTheme = getColorTheme(cv.color);
-            const isCurrent = cv.color === (activeColor || colorVariants[0]?.color);
-            return (
-              <button
-                key={cv.id}
-                type="button"
-                onClick={() => onSelectColor(cv.color)}
-                className={`px-2.5 py-1 text-[12px] font-bold rounded-[6px] border transition-all flex items-center gap-1.5 cursor-pointer ${
-                  isCurrent ? 'ring-2 ring-offset-1 shadow-xs' : 'bg-white hover:bg-[#f9fafb]'
-                }`}
-                style={{
-                  borderColor: cvTheme.border,
-                  backgroundColor: isCurrent ? cvTheme.bgLight : '#FFFFFF',
-                  color: cvTheme.displayText,
-                  boxShadow: isCurrent ? `0 0 0 2px ${cvTheme.border}` : undefined,
-                }}
-              >
-                <span
-                  className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/20"
-                  style={{ backgroundColor: cvTheme.hex }}
-                />
-                <span>{cv.color}</span>
-                <span className="text-[11px] text-[#6b7280] font-normal tabular-nums">({cv.qty}장)</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 색상별 세로 테이블 (store-ledger 테이블 스타일) */}
-        <div className="overflow-x-auto bg-white rounded-[8px] border border-[#e5e7eb] shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
-          <table className="w-full text-[13px] text-left">
-            <thead className="bg-[#f9fafb] text-[#6b7280] text-[12px] font-semibold border-b border-[#e5e7eb]">
-              <tr>
-                <th className="py-2.5 px-3.5 w-[28%]">색상 (클릭 시 선택)</th>
-                <th className="py-2.5 px-3.5 w-[24%] text-right">수량 (장)</th>
-                <th className="py-2.5 px-3.5 w-[24%] text-right">1벌당 단가</th>
-                <th className="py-2.5 px-3.5 w-[24%] text-right">합산 금액</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#e5e7eb] tabular-nums">
-              {colorVariants.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="py-8 text-center text-[#6b7280]">
-                    등록된 색상이 없습니다. 1번 신상 대시보드에서 색상을 추가해 주세요.
-                  </td>
-                </tr>
-              ) : (
-                colorVariants.map((cv) => {
-                  const subtotal = cv.qty * currentUnitPrice;
-                  const cvTheme = getColorTheme(cv.color);
-                  const isCurrent = cv.color === (activeColor || colorVariants[0]?.color);
-
-                  return (
-                    <tr
-                      key={cv.id}
-                      onClick={() => onSelectColor(cv.color)}
-                      className={`cursor-pointer transition-colors ${
-                        isCurrent ? 'font-bold' : 'hover:bg-[#f3f4f6]'
+        {/* 3단계 본문: 좌측 신상 메인 사진 카드 + 우측 색상 선택 및 발주 명세표 */}
+        <div className="flex flex-col md:flex-row gap-4 items-stretch">
+          {/* 좌측: 1번 신상 대시보드에 지정된 메인 사진 미리보기 카드 */}
+          <div className="w-full md:w-[205px] lg:w-[225px] shrink-0 flex flex-col">
+            <div
+              className="bg-white rounded-[10px] border overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.06)] flex flex-col h-full"
+              style={{ borderColor: activeColorTheme.border }}
+            >
+              {displayedPhoto ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setZoomedPhoto({
+                        dataUrl: displayedPhoto.dataUrl,
+                        title: activeGarment?.name || '디자인 사진',
+                        subtitle: `${activeNewArrival?.styleCode ? `${activeNewArrival.styleCode} · ` : ''}${
+                          photoViewMode === 'color' && hasDistinctColorPhoto
+                            ? `선택 색상 (${displayedPhoto.label})`
+                            : displayedPhoto.isExplicitMain
+                            ? `★ 신상 메인 사진 (${displayedPhoto.label})`
+                            : `신상 대표 사진 (${displayedPhoto.label})`
+                        }`,
+                      })
+                    }
+                    className="group relative w-full h-[210px] md:h-[235px] bg-[#f8fafc] overflow-hidden cursor-zoom-in text-left"
+                    title="클릭하여 사진 크게 보기"
+                  >
+                    <img
+                      src={displayedPhoto.dataUrl}
+                      alt={`${activeGarment?.name || '디자인'} 메인 사진`}
+                      className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                    />
+                    <span
+                      className={`absolute top-2 left-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-extrabold shadow-xs ${
+                        photoViewMode === 'color' && hasDistinctColorPhoto
+                          ? 'bg-[#1e293b]/85 text-white'
+                          : 'bg-[#d97706] text-white'
                       }`}
-                      style={{
-                        backgroundColor: isCurrent ? cvTheme.bgLight : undefined,
-                      }}
                     >
-                      <td className="py-2.5 px-3.5 flex items-center gap-2">
-                        <span
-                          className="w-3 h-3 rounded-full shrink-0 border border-black/20"
-                          style={{ backgroundColor: cvTheme.hex }}
-                        />
-                        <span
-                          className="text-[13px] transition-colors"
-                          style={{
-                            color: isCurrent ? cvTheme.displayText : '#111827',
-                            fontWeight: isCurrent ? 800 : 600,
-                          }}
-                        >
-                          {cv.color}
-                        </span>
-                        {isCurrent && (
-                          <span
-                            className="text-[10px] font-bold px-1.5 rounded-[4px] border bg-white"
-                            style={{
-                              color: cvTheme.displayText,
-                              borderColor: cvTheme.border,
-                            }}
-                          >
-                            선택됨
+                      {photoViewMode === 'color' && hasDistinctColorPhoto ? (
+                        <span>선택 색상</span>
+                      ) : (
+                        <>
+                          <Star size={10} className="fill-current" />
+                          <span>{displayedPhoto.isExplicitMain ? '신상 메인' : '대표 사진'}</span>
+                        </>
+                      )}
+                    </span>
+                    <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] bg-black/65 text-white text-[10.5px] font-semibold opacity-90 group-hover:opacity-100">
+                      <ZoomIn size={11} />
+                      <span>확대</span>
+                    </span>
+                  </button>
+
+                  <div className="p-2.5 flex flex-col gap-1.5 flex-1 justify-between bg-white">
+                    <div>
+                      <div className="text-[12.5px] font-extrabold text-[#111827] leading-snug line-clamp-1">
+                        {activeGarment?.name || '의류'}
+                      </div>
+                      <div className="text-[11px] text-[#6b7280] mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        {activeNewArrival?.styleCode && (
+                          <span className="font-mono font-semibold text-[#374151] bg-[#f3f4f6] px-1.5 py-[1px] rounded-[4px]">
+                            {activeNewArrival.styleCode}
                           </span>
                         )}
-                      </td>
-                      <td className="py-2 px-3.5 text-right font-bold text-[#111827]" onClick={(e) => e.stopPropagation()}>
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <input
-                            type="number"
-                            min={0}
-                            step={1}
-                            value={cv.qty}
-                            onChange={(e) => {
-                              const nextVal = Math.max(0, Math.round(Number(e.target.value) || 0));
-                              onUpdateColorQty(cv.id, nextVal);
-                            }}
-                            aria-label={`${cv.color} 발주 수량`}
-                            className="w-20 px-2 py-1 text-right text-[13px] font-extrabold rounded-[6px] border border-[#cbd5e1] bg-white text-[#111827] focus:outline-none focus:border-[#2563eb] tabular-nums"
-                          />
-                          <span className="text-[12px] text-[#6b7280] font-semibold">장</span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3.5 text-right text-[#6b7280]">
-                        {formatCurrency(currentUnitPrice)} 원
-                      </td>
-                      <td className="py-2.5 px-3.5 text-right font-extrabold text-[#111827]">
-                        {formatCurrency(subtotal)} 원
+                        <span className="truncate">{displayedPhoto.label}</span>
+                      </div>
+                    </div>
+
+                    {hasDistinctColorPhoto && (
+                      <div className="grid grid-cols-2 gap-1 pt-1 border-t border-[#f1f5f9]">
+                        <button
+                          type="button"
+                          onClick={() => setPhotoViewMode('main')}
+                          className={`py-1 px-1.5 rounded-[5px] text-[10.5px] font-bold transition cursor-pointer ${
+                            photoViewMode === 'main'
+                              ? 'bg-[#fef3c7] text-[#b45309] border border-[#f59e0b]'
+                              : 'bg-[#f8fafc] text-[#64748b] border border-[#e2e8f0] hover:bg-[#f1f5f9]'
+                          }`}
+                        >
+                          ★ 메인 사진
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPhotoViewMode('color')}
+                          className={`py-1 px-1.5 rounded-[5px] text-[10.5px] font-bold transition truncate cursor-pointer ${
+                            photoViewMode === 'color'
+                              ? 'bg-[#eef2ff] text-[#2563eb] border border-[#93c5fd]'
+                              : 'bg-[#f8fafc] text-[#64748b] border border-[#e2e8f0] hover:bg-[#f1f5f9]'
+                          }`}
+                          title={`${effectiveActiveColor} 색상 사진 보기`}
+                        >
+                          {effectiveActiveColor}
+                        </button>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => onOpenNewArrivals(activeGarment?.id || null, 'media')}
+                      className="w-full py-1 px-2 rounded-[6px] text-[11px] font-semibold text-[#a64d6d] bg-[#fdf0f4] hover:bg-[#fae2ea] border border-[#f1d1dc] transition flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Camera size={11} />
+                      <span>1번 신상에서 메인사진 변경</span>
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="flex-1 min-h-[210px] md:min-h-[245px] p-4 flex flex-col items-center justify-center text-center gap-2.5 bg-[#fafaf9]">
+                  <div className="w-12 h-12 rounded-full bg-white border border-[#e5e7eb] flex items-center justify-center text-[#9ca3af] shadow-2xs">
+                    <GarmentIcon name={activeGarment?.name || '의류'} size={24} />
+                  </div>
+                  <div>
+                    <div className="text-[12.5px] font-bold text-[#374151]">
+                      신상 메인 사진 미등록
+                    </div>
+                    <p className="text-[11px] text-[#6b7280] mt-0.5 leading-relaxed">
+                      1번 신상에서 사진을 올리면<br />여기서 디자인을 바로 확인할 수 있어요.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenNewArrivals(activeGarment?.id || null, 'media')}
+                    className="px-3 py-1.5 rounded-[6px] text-[11.5px] font-bold text-white bg-[#a64d6d] hover:bg-[#8e3d5b] transition flex items-center gap-1 cursor-pointer"
+                  >
+                    <Camera size={12} />
+                    <span>신상 사진 등록 →</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 우측: 빠른 색상 선택 칩 바 + 색상별 세로 테이블 */}
+          <div className="flex-1 min-w-0 space-y-3">
+            {/* 빠른 색상 선택 칩 바 */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[12px] font-semibold text-[#374151] mr-1">색상 선택:</span>
+              {colorVariants.map((cv) => {
+                const cvTheme = getColorTheme(cv.color);
+                const isCurrent = cv.color === (activeColor || colorVariants[0]?.color);
+                return (
+                  <button
+                    key={cv.id}
+                    type="button"
+                    onClick={() => onSelectColor(cv.color)}
+                    className={`px-2.5 py-1 text-[12px] font-bold rounded-[6px] border transition-all flex items-center gap-1.5 cursor-pointer ${
+                      isCurrent ? 'ring-2 ring-offset-1 shadow-xs' : 'bg-white hover:bg-[#f9fafb]'
+                    }`}
+                    style={{
+                      borderColor: cvTheme.border,
+                      backgroundColor: isCurrent ? cvTheme.bgLight : '#FFFFFF',
+                      color: cvTheme.displayText,
+                      boxShadow: isCurrent ? `0 0 0 2px ${cvTheme.border}` : undefined,
+                    }}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/20"
+                      style={{ backgroundColor: cvTheme.hex }}
+                    />
+                    <span>{cv.color}</span>
+                    <span className="text-[11px] text-[#6b7280] font-normal tabular-nums">({cv.qty}장)</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* 색상별 세로 테이블 (store-ledger 테이블 스타일) */}
+            <div className="overflow-x-auto bg-white rounded-[8px] border border-[#e5e7eb] shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
+              <table className="w-full text-[13px] text-left">
+                <thead className="bg-[#f9fafb] text-[#6b7280] text-[12px] font-semibold border-b border-[#e5e7eb]">
+                  <tr>
+                    <th className="py-2.5 px-3.5 w-[28%]">색상 (클릭 시 선택)</th>
+                    <th className="py-2.5 px-3.5 w-[24%] text-right">수량 (장)</th>
+                    <th className="py-2.5 px-3.5 w-[24%] text-right">1벌당 단가</th>
+                    <th className="py-2.5 px-3.5 w-[24%] text-right">합산 금액</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e5e7eb] tabular-nums">
+                  {colorVariants.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-8 text-center text-[#6b7280]">
+                        등록된 색상이 없습니다. 1번 신상 대시보드에서 색상을 추가해 주세요.
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
+                  ) : (
+                    colorVariants.map((cv) => {
+                      const subtotal = cv.qty * currentUnitPrice;
+                      const cvTheme = getColorTheme(cv.color);
+                      const isCurrent = cv.color === (activeColor || colorVariants[0]?.color);
 
-            <tfoot className="bg-[#f9fafb] border-t-2 border-[#e5e7eb] font-bold tabular-nums">
-              <tr>
-                <td className="py-2.5 px-3.5 text-[#111827] text-[12.5px]">총합산</td>
-                <td className="py-2.5 px-3.5 text-right text-[#2563eb] text-[13.5px]">
-                  {totalQuantity.toLocaleString()} 장
-                </td>
-                <td className="py-2.5 px-3.5 text-right text-[#6b7280] text-[12px] font-semibold">
-                  (평균 {formatCurrency(currentUnitPrice)}원)
-                </td>
-                <td className="py-2.5 px-3.5 text-right text-[#111827] text-[15px] font-extrabold">
-                  {formatCurrency(totalGrandAmount)} 원
-                </td>
-              </tr>
-            </tfoot>
-          </table>
+                      return (
+                        <tr
+                          key={cv.id}
+                          onClick={() => onSelectColor(cv.color)}
+                          className={`cursor-pointer transition-colors ${
+                            isCurrent ? 'font-bold' : 'hover:bg-[#f3f4f6]'
+                          }`}
+                          style={{
+                            backgroundColor: isCurrent ? cvTheme.bgLight : undefined,
+                          }}
+                        >
+                          <td className="py-2.5 px-3.5 flex items-center gap-2">
+                            <span
+                              className="w-3 h-3 rounded-full shrink-0 border border-black/20"
+                              style={{ backgroundColor: cvTheme.hex }}
+                            />
+                            <span
+                              className="text-[13px] transition-colors"
+                              style={{
+                                color: isCurrent ? cvTheme.displayText : '#111827',
+                                fontWeight: isCurrent ? 800 : 600,
+                              }}
+                            >
+                              {cv.color}
+                            </span>
+                            {isCurrent && (
+                              <span
+                                className="text-[10px] font-bold px-1.5 rounded-[4px] border bg-white"
+                                style={{
+                                  color: cvTheme.displayText,
+                                  borderColor: cvTheme.border,
+                                }}
+                              >
+                                선택됨
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2 px-3.5 text-right font-bold text-[#111827]" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <input
+                                type="number"
+                                min={0}
+                                step={1}
+                                value={cv.qty}
+                                onChange={(e) => {
+                                  const nextVal = Math.max(0, Math.round(Number(e.target.value) || 0));
+                                  onUpdateColorQty(cv.id, nextVal);
+                                }}
+                                aria-label={`${cv.color} 발주 수량`}
+                                className="w-20 px-2 py-1 text-right text-[13px] font-extrabold rounded-[6px] border border-[#cbd5e1] bg-white text-[#111827] focus:outline-none focus:border-[#2563eb] tabular-nums"
+                              />
+                              <span className="text-[12px] text-[#6b7280] font-semibold">장</span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right text-[#6b7280]">
+                            {formatCurrency(currentUnitPrice)} 원
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-extrabold text-[#111827]">
+                            {formatCurrency(subtotal)} 원
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+
+                <tfoot className="bg-[#f9fafb] border-t-2 border-[#e5e7eb] font-bold tabular-nums">
+                  <tr>
+                    <td className="py-2.5 px-3.5 text-[#111827] text-[12.5px]">총합산</td>
+                    <td className="py-2.5 px-3.5 text-right text-[#2563eb] text-[13.5px]">
+                      {totalQuantity.toLocaleString()} 장
+                    </td>
+                    <td className="py-2.5 px-3.5 text-right text-[#6b7280] text-[12px] font-semibold">
+                      (평균 {formatCurrency(currentUnitPrice)}원)
+                    </td>
+                    <td className="py-2.5 px-3.5 text-right text-[#111827] text-[15px] font-extrabold">
+                      {formatCurrency(totalGrandAmount)} 원
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </div>
         </div>
 
         {/* 액션 버튼 2종 */}
@@ -780,6 +995,47 @@ export const QuickOrderBar: React.FC<QuickOrderBarProps> = ({
           </div>
         )}
       </div>
+
+      {/* 신상 메인 사진 크게 보기 라이트박스 모달 */}
+      {zoomedPhoto && (
+        <div
+          className="fixed inset-0 z-[280] bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setZoomedPhoto(null)}
+        >
+          <div
+            className="bg-white dark:bg-[#1e293b] rounded-[14px] max-w-[520px] w-full overflow-hidden shadow-2xl border border-[#e5e7eb] dark:border-[#334155]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-[#e5e7eb] dark:border-[#334155] flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[14.5px] font-extrabold text-[#111827] dark:text-[#f8fafc] truncate">
+                  {zoomedPhoto.title}
+                </div>
+                <div className="text-[11.5px] text-[#6b7280] dark:text-[#94a3b8] truncate">
+                  {zoomedPhoto.subtitle}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setZoomedPhoto(null)}
+                aria-label="닫기"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[#6b7280] hover:bg-[#f3f4f6] dark:hover:bg-[#334155] cursor-pointer shrink-0"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-3 bg-[#f8fafc] dark:bg-[#0f172a] flex items-center justify-center">
+              <img
+                src={zoomedPhoto.dataUrl}
+                alt={zoomedPhoto.title}
+                className="max-h-[70vh] w-auto max-w-full rounded-[8px] object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

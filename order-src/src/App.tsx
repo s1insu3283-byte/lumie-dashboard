@@ -13,6 +13,11 @@ import { calculateSellingPrice, exportToCSV, formatCurrency, getUnitTotalCost } 
 import { getColorTheme } from './utils/colorTheme';
 import { getStoreRegion } from './utils/storeRegion';
 import {
+  NewArrivalItemMedia,
+  NEW_ARRIVALS_STORAGE_KEY,
+  readNewArrivalsFromStorage,
+} from './utils/newArrivalMedia';
+import {
   getCurrentOperator,
   syncAddedStoreToLedger,
   syncDesignToFactory,
@@ -200,6 +205,11 @@ export const App: React.FC = () => {
   // 현재 열려있는 매장 대시보드 ID
   const [activeStoreDashboardId, setActiveStoreDashboardId] = useState<string | null>(null);
 
+  // 1번 신상 대시보드 미디어/메인사진 연동 상태
+  const [newArrivals, setNewArrivals] = useState<NewArrivalItemMedia[]>(() =>
+    readNewArrivalsFromStorage()
+  );
+
   // 의류별 원가 계산 데이터 맵 (LocalStorage 동기화)
   const [garmentCostsMap, setGarmentCostsMap] = useState<Record<string, GarmentCostData>>(() => {
     const saved = localStorage.getItem(GARMENT_COSTS_KEY);
@@ -236,6 +246,7 @@ export const App: React.FC = () => {
       if (sOrders) setOrders(JSON.parse(sOrders));
       const sCosts = localStorage.getItem(GARMENT_COSTS_KEY);
       if (sCosts) setGarmentCostsMap(JSON.parse(sCosts));
+      setNewArrivals(readNewArrivalsFromStorage());
     } catch {
       /* ignore parse error */
     }
@@ -264,13 +275,19 @@ export const App: React.FC = () => {
         }
       }
     };
+    const onStorage = (e: StorageEvent) => {
+      refreshAuthor();
+      if (!e.key || e.key === NEW_ARRIVALS_STORAGE_KEY || e.key === GARMENTS_KEY || e.key === GARMENT_COSTS_KEY) {
+        setNewArrivals(readNewArrivalsFromStorage());
+      }
+    };
     window.addEventListener('message', onMsg);
     window.addEventListener('lumie:event', refreshAuthor);
-    window.addEventListener('storage', refreshAuthor);
+    window.addEventListener('storage', onStorage);
     return () => {
       window.removeEventListener('message', onMsg);
       window.removeEventListener('lumie:event', refreshAuthor);
-      window.removeEventListener('storage', refreshAuthor);
+      window.removeEventListener('storage', onStorage);
     };
   }, [reloadFromLocalStorage]);
 
@@ -889,6 +906,7 @@ export const App: React.FC = () => {
                   onDeleteStore={handleDeleteStore}
                   onOpenStoreDashboard={handleOpenStoreDashboard}
                   garments={garments}
+                  newArrivals={newArrivals}
                   selectedGarmentId={selectedGarmentId}
                   garmentOrderQtyMap={garmentOrderQtyMap}
                   onSelectGarment={(id) => setSelectedGarmentId(id)}

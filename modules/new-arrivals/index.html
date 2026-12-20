@@ -351,6 +351,30 @@
       position: absolute; bottom: 4px; right: 4px; padding: 2px 6px; border-radius: 5px;
       background: rgba(0, 0, 0, 0.68); color: #fff; font-size: 10.5px; font-weight: 700; cursor: pointer;
     }
+    .slot-main-btn {
+      position: absolute; top: 4px; left: 4px; padding: 2px 6px; border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.45); background: rgba(15, 23, 42, 0.68);
+      color: #fff; font-size: 10px; font-weight: 800; cursor: pointer; line-height: 1.3;
+      transition: all 0.15s ease; z-index: 2;
+    }
+    .slot-main-btn:hover { background: #d97706; border-color: #fde68a; }
+    .slot-main-btn.active {
+      background: #d97706; border-color: #fef3c7; color: #fff;
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.45);
+    }
+    .slot-box.is-main, .model-photo-card.is-main {
+      border: 2px solid #d97706 !important;
+      box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.18);
+    }
+    .main-photo-banner {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+      border-radius: 10px; border: 1px solid #f5d08a; background: #fffbeb;
+      font-size: 12px; color: #78350f;
+    }
+    .main-photo-banner img {
+      width: 38px; height: 48px; object-fit: cover; border-radius: 6px;
+      border: 1px solid #f59e0b; flex-shrink: 0; background: #fff;
+    }
 
     /* 정밀 원가 계산기 (발주 대시보드에서 이식) */
     .cost-tbl-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--bd-base); background: var(--bg-card); }
@@ -863,6 +887,7 @@
         item.applyVat = item.applyVat !== false;
         item.orderQty = Math.max(1, Number(item.orderQty || item.moq || 100));
         if (!Array.isArray(item.modelImages)) item.modelImages = [];
+        if (item.mainPhotoRef === undefined) item.mainPhotoRef = null;
         if (!item.photoChecks || typeof item.photoChecks !== "object") {
           item.photoChecks = { hangerFrontBack: false, modelFront: false, modelSide: false, modelBack: false, detailLabel: false };
         }
@@ -928,6 +953,94 @@
           if (p.side) totalPhotos++;
         });
         return { totalColors: colors.length, matched, totalPhotos };
+      }
+
+      function getSlotKoreanLabel(slot) {
+        if (slot === "back") return "뒷모습";
+        if (slot === "side") return "옆·디테일";
+        return "앞모습";
+      }
+
+      function isMainPhotoRefMatch(item, type, keyA, keyB) {
+        const ref = item && item.mainPhotoRef;
+        if (!ref || ref.type !== type) return false;
+        if (type === "color") {
+          return String(ref.colorName || "").trim().toLowerCase() === String(keyA || "").trim().toLowerCase() && ref.slot === keyB;
+        }
+        if (type === "model") {
+          return Number(ref.index) === Number(keyA);
+        }
+        return false;
+      }
+
+      function getMainPhotoInfo(item) {
+        if (!item) return null;
+        const colors = Array.isArray(item.colors) ? item.colors : [];
+        const models = Array.isArray(item.modelImages) ? item.modelImages : [];
+        const ref = item.mainPhotoRef;
+
+        if (ref && ref.type === "color") {
+          const cIdx = colors.findIndex(c => String(c.name || "").trim().toLowerCase() === String(ref.colorName || "").trim().toLowerCase());
+          const c = cIdx >= 0 ? colors[cIdx] : null;
+          const img = c && c.photos && c.photos[ref.slot];
+          if (img && img.dataUrl) {
+            return {
+              type: "color",
+              colorIdx: cIdx,
+              colorName: c.name,
+              colorHex: c.hex,
+              slot: ref.slot,
+              label: `${c.name} · ${getSlotKoreanLabel(ref.slot)}`,
+              dataUrl: img.dataUrl,
+              name: img.name || "",
+              isExplicit: true
+            };
+          }
+        } else if (ref && ref.type === "model") {
+          const idx = Number(ref.index);
+          const m = models[idx];
+          if (m && m.dataUrl) {
+            return {
+              type: "model",
+              index: idx,
+              label: "모델 착장 · 디테일",
+              dataUrl: m.dataUrl,
+              name: m.name || "",
+              isExplicit: true
+            };
+          }
+        }
+
+        for (let i = 0; i < colors.length; i++) {
+          const c = colors[i];
+          const p = (c && c.photos) || {};
+          for (const slot of ["front", "back", "side"]) {
+            if (p[slot] && p[slot].dataUrl) {
+              return {
+                type: "color",
+                colorIdx: i,
+                colorName: c.name,
+                colorHex: c.hex,
+                slot,
+                label: `${c.name} · ${getSlotKoreanLabel(slot)}`,
+                dataUrl: p[slot].dataUrl,
+                name: p[slot].name || "",
+                isExplicit: false
+              };
+            }
+          }
+        }
+        if (models[0] && models[0].dataUrl) {
+          return {
+            type: "model",
+            index: 0,
+            label: "모델 착장 · 디테일",
+            dataUrl: models[0].dataUrl,
+            name: models[0].name || "",
+            isExplicit: false
+          };
+        }
+        return null;
       }
 
       function resizeImageFile(file, callback) {
@@ -1091,15 +1204,27 @@
           const ordStats = getActualOrderedStats(item.name);
 
           const colors = item.colors || [];
-          const selIdx = Math.min(Math.max(0, state.cardColorIdx[item.id] ?? 0), Math.max(0, colors.length - 1));
+          const hasUserPickedColor = state.cardColorIdx[item.id] !== undefined;
+          const mainInfo = getMainPhotoInfo(item);
+          const defaultIdx = (!hasUserPickedColor && mainInfo && mainInfo.type === "color" && mainInfo.colorIdx >= 0) ? mainInfo.colorIdx : 0;
+          const selIdx = Math.min(Math.max(0, hasUserPickedColor ? state.cardColorIdx[item.id] : defaultIdx), Math.max(0, colors.length - 1));
           const activeColor = colors[selIdx] || null;
           const p = (activeColor && activeColor.photos) || {};
-          const desired = state.cardPhotoSide[item.id] || "front";
-          const chosenPhoto = p[desired] || p.front || p.back || p.side || null;
+          const useExplicitModelMain = !hasUserPickedColor && mainInfo && mainInfo.isExplicit && mainInfo.type === "model";
+          const desired = state.cardPhotoSide[item.id] || ((!hasUserPickedColor && mainInfo && mainInfo.type === "color") ? mainInfo.slot : "front");
+          const chosenPhoto = useExplicitModelMain ? null : (p[desired] || p.front || p.back || p.side || null);
           const actualSide = p[desired] ? desired : (p.front ? "front" : p.back ? "back" : p.side ? "side" : null);
           const sideLabel = actualSide === "back" ? "뒷모습" : actualSide === "side" ? "옆·디테일" : "앞모습";
-          const hasMulti = [p.front, p.back, p.side].filter(Boolean).length > 1;
-          const fallbackModel = (!chosenPhoto && item.modelImages && item.modelImages.length > 0) ? item.modelImages[0] : null;
+          const hasMulti = !useExplicitModelMain && [p.front, p.back, p.side].filter(Boolean).length > 1;
+          const fallbackModel = useExplicitModelMain
+            ? { dataUrl: mainInfo.dataUrl, name: mainInfo.name }
+            : ((!chosenPhoto && item.modelImages && item.modelImages.length > 0) ? item.modelImages[0] : null);
+          const isShowingMain = Boolean(
+            mainInfo && mainInfo.isExplicit && (
+              (useExplicitModelMain && mainInfo.type === "model") ||
+              (!useExplicitModelMain && mainInfo.type === "color" && activeColor && mainInfo.colorName === activeColor.name && mainInfo.slot === actualSide)
+            )
+          );
 
           let thumbHtml = "";
           if (chosenPhoto) {
@@ -1117,6 +1242,7 @@
                 <div class="thumb-badges-left">
                   <span class="thumb-badge-white mono">${escapeHtml(item.styleCode || "-")}</span>
                   <span class="thumb-badge-white">${item.year}.${String(item.month).padStart(2, "0")}</span>
+                  ${isShowingMain ? `<span class="thumb-badge-white" style="background:#d97706;color:#fff;">★ 메인</span>` : ""}
                 </div>
                 <div class="thumb-badge-right">
                   <span class="stage-pill" style="background:${st.bg}; color:${st.color}; border-color:${st.bd};">${st.label}</span>
@@ -1515,17 +1641,27 @@
         } else if (state.activeDetailTab === "media") {
           const photo = calcPhotoProgress(d);
           const cStats = calcColorPhotoStats(d);
+          const curMain = getMainPhotoInfo(d);
           body.innerHTML = `
             <div class="section-box">
               <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
                 <div>
                   <div class="section-title">컬러별 앞·뒤 사진 매칭 (${cStats.matched}/${cStats.totalColors}색 등록 · 총 ${cStats.totalPhotos}장)</div>
-                  <p style="font-size:12px; color:var(--tx-muted); margin-top:2px;">컬러를 추가·삭제하면 2번 발주와 5번 공장 발주 색상 목록에도 자동 반영됩니다. 파일명에 컬러명과 앞/뒤가 있으면 한 번에 자동 분류됩니다.</p>
+                  <p style="font-size:12px; color:var(--tx-muted); margin-top:2px;">컬러를 추가·삭제하면 2번 발주와 5번 공장 발주 색상 목록에도 자동 반영됩니다. 원하는 사진의 <strong>★ 메인</strong> 버튼을 누르면 <strong>2번 발주 대시보드 3단계</strong>에 대표 사진으로 함께 표시됩니다.</p>
                 </div>
                 <label class="btn btn-sm btn-terra">
                   ✨ 폴더 사진 일괄 자동매칭
                   <input id="autoMatchUploadInput" type="file" accept="image/*" multiple style="display:none;" />
                 </label>
+              </div>
+              <div class="main-photo-banner">
+                ${curMain
+                  ? `<img src="${curMain.dataUrl}" alt="메인 사진" />
+                     <div style="min-width:0; flex:1;">
+                       <div style="font-weight:800; color:#92400e;">${curMain.isExplicit ? "★ 지정된 신상 메인 사진" : "★ 자동 선택된 대표 사진 (직접 지정 가능)"}</div>
+                       <div style="font-size:11.5px; color:#78350f; margin-top:2px;">현재 표시: <strong>${escapeHtml(curMain.label)}</strong> · 저장하면 2번 발주 대시보드 3단계에 바로 표시됩니다.</div>
+                     </div>`
+                  : `<div style="font-size:11.5px; color:#78350f;">📷 아래에서 사진을 올린 뒤 좌측 상단 <strong>☆ 메인</strong> 버튼을 누르면 <strong>2번 발주 대시보드 3단계</strong>에 메인 사진이 함께 표시됩니다.</div>`}
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--bd-base);">
                 <input id="newColorName" class="input" style="flex:1; min-width:160px;" placeholder="새 컬러명 (예: 흰색, 체리핑크, 찐카키)" />
@@ -1562,15 +1698,17 @@
                       ${PHOTO_SLOTS.map(slot => {
                         const imgObj = p[slot.key];
                         if (imgObj) {
+                          const isMain = isMainPhotoRefMatch(d, "color", c.name, slot.key);
                           return `
                             <div>
-                              <div class="slot-box">
+                              <div class="slot-box ${isMain ? "is-main" : ""}">
                                 <img class="slot-img zoom-slot-img" src="${imgObj.dataUrl}" alt="${escapeHtml(c.name)}"
                                   data-meta="${escapeHtml(d.name)} · ${escapeHtml(c.name)} (${slot.label})" data-file="${escapeHtml(imgObj.name)}" data-src="${imgObj.dataUrl}" />
+                                <button type="button" class="slot-main-btn ${isMain ? "active" : ""} set-main-color-btn" data-cname="${escapeHtml(c.name)}" data-slot="${slot.key}" title="2번 발주 대시보드에 표시할 메인 사진으로 지정">${isMain ? "★ 메인" : "☆ 메인"}</button>
                                 <button type="button" class="slot-del remove-slot-btn" data-cidx="${cIdx}" data-slot="${slot.key}">✕</button>
                                 <label class="slot-rep">교체<input type="file" accept="image/*" class="slot-upload-input" data-cidx="${cIdx}" data-slot="${slot.key}" style="display:none;" /></label>
                               </div>
-                              <div style="text-align:center; font-size:11px; font-weight:700; margin-top:4px; color:var(--tx-sub);">${slot.short}</div>
+                              <div style="text-align:center; font-size:11px; font-weight:700; margin-top:4px; color:${isMain ? "#b45309" : "var(--tx-sub)"};">${slot.short}${isMain ? " ★" : ""}</div>
                             </div>`;
                         }
                         return `
@@ -1592,7 +1730,7 @@
               <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                 <div>
                   <div class="section-title">공통 모델 착장 · 라벨/안감 컷 (${(d.modelImages || []).length}장)</div>
-                  <p style="font-size:12px; color:var(--tx-muted);">모델 착장(앞·옆·뒤)과 라벨·안감 디테일 컷을 보관합니다.</p>
+                  <p style="font-size:12px; color:var(--tx-muted);">모델 착장(앞·옆·뒤)과 라벨·안감 디테일 컷을 보관합니다. 모델 컷도 <strong>★ 메인</strong>으로 지정할 수 있습니다.</p>
                 </div>
                 <label class="btn btn-sm btn-primary">
                   📷 착장·라벨 컷 추가
@@ -1602,13 +1740,17 @@
               <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(120px, 1fr)); gap:8px;">
                 ${(d.modelImages || []).length === 0
                   ? `<div style="grid-column:1/-1; padding:18px; text-align:center; border:1px dashed var(--bd-strong); border-radius:10px; color:var(--tx-muted); font-size:12px;">등록된 모델 착장·라벨 컷이 없습니다.</div>`
-                  : d.modelImages.map((img, idx) => `
-                      <div style="position:relative; border-radius:10px; overflow:hidden; border:1px solid var(--bd-base); background:var(--bg-card);">
+                  : d.modelImages.map((img, idx) => {
+                      const isMain = isMainPhotoRefMatch(d, "model", idx);
+                      return `
+                      <div class="model-photo-card ${isMain ? "is-main" : ""}" style="position:relative; border-radius:10px; overflow:hidden; border:1px solid var(--bd-base); background:var(--bg-card);">
                         <img class="zoom-slot-img" src="${img.dataUrl}" alt="${escapeHtml(img.name)}" style="width:100%; height:112px; object-fit:cover; display:block; cursor:zoom-in;"
                           data-meta="${escapeHtml(d.name)} · 모델 착장/디테일" data-file="${escapeHtml(img.name)}" data-src="${img.dataUrl}" />
+                        <button type="button" class="slot-main-btn ${isMain ? "active" : ""} set-main-model-btn" data-idx="${idx}" title="2번 발주 대시보드에 표시할 메인 사진으로 지정">${isMain ? "★ 메인" : "☆ 메인"}</button>
                         <div style="padding:4px 6px; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(img.name)}</div>
                         <button type="button" class="slot-del remove-model-img-btn" data-idx="${idx}">✕</button>
-                      </div>`).join("")}
+                      </div>`;
+                    }).join("")}
               </div>
             </div>
 
@@ -1627,8 +1769,30 @@
           body.querySelectorAll(".remove-color-btn").forEach(btn => {
             btn.addEventListener("click", () => {
               if (d.colors.length <= 1) { showToast("최소 1개 이상의 컬러가 필요합니다."); return; }
-              d.colors.splice(Number(btn.dataset.idx), 1);
+              const removed = d.colors.splice(Number(btn.dataset.idx), 1)[0];
+              if (removed && d.mainPhotoRef && d.mainPhotoRef.type === "color" && d.mainPhotoRef.colorName === removed.name) {
+                d.mainPhotoRef = null;
+              }
               renderDetailModal();
+            });
+          });
+          body.querySelectorAll(".set-main-color-btn").forEach(btn => {
+            btn.addEventListener("click", e => {
+              e.stopPropagation();
+              const cname = btn.dataset.cname;
+              const slot = btn.dataset.slot;
+              d.mainPhotoRef = { type: "color", colorName: cname, slot };
+              renderDetailModal();
+              showToast(`★ [${cname} · ${getSlotKoreanLabel(slot)}] 메인 사진 지정됨 (저장 시 2번 발주 반영)`);
+            });
+          });
+          body.querySelectorAll(".set-main-model-btn").forEach(btn => {
+            btn.addEventListener("click", e => {
+              e.stopPropagation();
+              const idx = Number(btn.dataset.idx);
+              d.mainPhotoRef = { type: "model", index: idx };
+              renderDetailModal();
+              showToast("★ [모델 착장/디테일] 메인 사진 지정됨 (저장 시 2번 발주 반영)");
             });
           });
           document.getElementById("addColorBtn").addEventListener("click", () => {
@@ -1652,7 +1816,13 @@
           });
           body.querySelectorAll(".remove-slot-btn").forEach(btn => {
             btn.addEventListener("click", () => {
-              d.colors[Number(btn.dataset.cidx)].photos[btn.dataset.slot] = null;
+              const cIdx = Number(btn.dataset.cidx);
+              const slot = btn.dataset.slot;
+              const cName = d.colors[cIdx] && d.colors[cIdx].name;
+              d.colors[cIdx].photos[slot] = null;
+              if (isMainPhotoRefMatch(d, "color", cName, slot)) {
+                d.mainPhotoRef = null;
+              }
               renderDetailModal();
             });
           });
@@ -1714,7 +1884,15 @@
           });
           body.querySelectorAll(".remove-model-img-btn").forEach(btn => {
             btn.addEventListener("click", () => {
-              d.modelImages.splice(Number(btn.dataset.idx), 1);
+              const delIdx = Number(btn.dataset.idx);
+              d.modelImages.splice(delIdx, 1);
+              if (d.mainPhotoRef && d.mainPhotoRef.type === "model") {
+                if (Number(d.mainPhotoRef.index) === delIdx) {
+                  d.mainPhotoRef = null;
+                } else if (Number(d.mainPhotoRef.index) > delIdx) {
+                  d.mainPhotoRef.index = Number(d.mainPhotoRef.index) - 1;
+                }
+              }
               renderDetailModal();
             });
           });
@@ -2064,17 +2242,23 @@
           state.draftItem.syncedToOrder = true;
           state.draftItem.syncedAt = todayStr();
 
+          // 먼저 신상 저장소(사진·메인사진 포함)를 기록한 뒤 타 모듈 브로드캐스트 실행
+          state.items[idx] = state.draftItem;
+          saveItemsToStorage();
+
           if (B && B.syncNewArrivalToOrderAndFactory) {
             const res = B.syncNewArrivalToOrderAndFactory(state.draftItem, {
               oldName: state.draftOriginalName,
               author: op,
               isNew: false
             });
-            if (res && res.garmentId) state.draftItem.linkedGarmentId = res.garmentId;
+            if (res && res.garmentId && state.draftItem.linkedGarmentId !== res.garmentId) {
+              state.draftItem.linkedGarmentId = res.garmentId;
+              state.items[idx] = state.draftItem;
+              saveItemsToStorage();
+            }
           }
 
-          state.items[idx] = state.draftItem;
-          saveItemsToStorage();
           closeDetailModal();
           renderAll();
           showToast(`💾 "${cleanName}" 저장 완료! 2번 발주 · 5번 공장에 즉시 반영되었습니다.`);

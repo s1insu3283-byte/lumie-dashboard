@@ -16,6 +16,7 @@ import {
   NewArrivalItemMedia,
   NEW_ARRIVALS_STORAGE_KEY,
   readNewArrivalsFromStorage,
+  loadNewArrivalsAsync,
 } from './utils/newArrivalMedia';
 import {
   getCurrentOperator,
@@ -205,10 +206,23 @@ export const App: React.FC = () => {
   // 현재 열려있는 매장 대시보드 ID
   const [activeStoreDashboardId, setActiveStoreDashboardId] = useState<string | null>(null);
 
-  // 1번 신상 대시보드 미디어/메인사진 연동 상태
+  // 1번 신상 대시보드 미디어/메인사진 연동 상태 (localStorage 즉시 표시 + IndexedDB 원본 비동기 동기화)
   const [newArrivals, setNewArrivals] = useState<NewArrivalItemMedia[]>(() =>
     readNewArrivalsFromStorage()
   );
+
+  const refreshNewArrivalsMedia = useCallback(() => {
+    setNewArrivals(readNewArrivalsFromStorage());
+    loadNewArrivalsAsync()
+      .then((full) => {
+        if (Array.isArray(full)) setNewArrivals(full);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    refreshNewArrivalsMedia();
+  }, [refreshNewArrivalsMedia]);
 
   // 의류별 원가 계산 데이터 맵 (LocalStorage 동기화)
   const [garmentCostsMap, setGarmentCostsMap] = useState<Record<string, GarmentCostData>>(() => {
@@ -246,7 +260,7 @@ export const App: React.FC = () => {
       if (sOrders) setOrders(JSON.parse(sOrders));
       const sCosts = localStorage.getItem(GARMENT_COSTS_KEY);
       if (sCosts) setGarmentCostsMap(JSON.parse(sCosts));
-      setNewArrivals(readNewArrivalsFromStorage());
+      refreshNewArrivalsMedia();
     } catch {
       /* ignore parse error */
     }
@@ -277,19 +291,30 @@ export const App: React.FC = () => {
     };
     const onStorage = (e: StorageEvent) => {
       refreshAuthor();
-      if (!e.key || e.key === NEW_ARRIVALS_STORAGE_KEY || e.key === GARMENTS_KEY || e.key === GARMENT_COSTS_KEY) {
-        setNewArrivals(readNewArrivalsFromStorage());
+      if (
+        !e.key ||
+        e.key === NEW_ARRIVALS_STORAGE_KEY ||
+        e.key === 'lumie_new_arrivals_saved_at_v1' ||
+        e.key === GARMENTS_KEY ||
+        e.key === GARMENT_COSTS_KEY
+      ) {
+        refreshNewArrivalsMedia();
       }
+    };
+    const onFocus = () => {
+      refreshNewArrivalsMedia();
     };
     window.addEventListener('message', onMsg);
     window.addEventListener('lumie:event', refreshAuthor);
     window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', onFocus);
     return () => {
       window.removeEventListener('message', onMsg);
       window.removeEventListener('lumie:event', refreshAuthor);
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('focus', onFocus);
     };
-  }, [reloadFromLocalStorage]);
+  }, [reloadFromLocalStorage, refreshNewArrivalsMedia]);
 
   // 초기 마운트 완료 후부터 변경 시 클라우드 자동 동기화 신호 발송
   useEffect(() => {
@@ -878,6 +903,7 @@ export const App: React.FC = () => {
               <StoreDashboard
                 store={activeStoreDashboard}
                 garments={garments}
+                newArrivals={newArrivals}
                 orders={orders}
                 garmentCostsMap={garmentCostsMap}
                 currentAuthor={currentAuthor}

@@ -4,6 +4,11 @@ import { calculateSellingPrice, formatCurrency, getUnitTotalCost } from '../util
 import { getColorTheme } from '../utils/colorTheme';
 import { getStoreRegion } from '../utils/storeRegion';
 import { GarmentIcon } from './GarmentIcon';
+import {
+  NewArrivalItemMedia,
+  findMatchingNewArrival,
+  resolveDesignMainPhoto,
+} from '../utils/newArrivalMedia';
 import { useConfirm } from './ConfirmModal';
 import { ConfirmNumberInput } from './ConfirmNumberInput';
 import { Filter, ArrowLeft, Trash2, Calculator, RotateCcw, CheckCircle2, Pencil } from 'lucide-react';
@@ -19,6 +24,7 @@ const getLocalTodayString = () => {
 interface StoreDashboardProps {
   store: Store;
   garments: Garment[];
+  newArrivals?: NewArrivalItemMedia[];
   orders: StoreOrder[];
   garmentCostsMap: Record<string, GarmentCostData>;
   currentAuthor: string;
@@ -35,6 +41,7 @@ const CUSTOM_COLOR_VALUE = '__CUSTOM_COLOR__';
 export const StoreDashboard: React.FC<StoreDashboardProps> = ({
   store,
   garments,
+  newArrivals = [],
   orders,
   garmentCostsMap,
   currentAuthor,
@@ -463,9 +470,35 @@ export const StoreDashboard: React.FC<StoreDashboardProps> = ({
             수동 주문 기록 추가
           </div>
           <span className="text-[11.5px] font-medium text-[#2563eb] dark:text-[#60a5fa] bg-[#eef2ff] dark:bg-[#3b82f6]/15 px-2.5 py-0.5 rounded-full">
-            디자인 선택 시 맞춤 색상 목록과 계산 단가가 자동 반영됩니다
+            디자인 선택 시 신상 메인 사진·색상·단가가 자동 반영됩니다
           </span>
         </div>
+
+        {activeFormGarment && (() => {
+          const matchedNa = findMatchingNewArrival(newArrivals, activeFormGarment);
+          const mainPhoto = resolveDesignMainPhoto(matchedNa);
+          if (!mainPhoto) return null;
+          return (
+            <div className="flex items-center gap-3 p-2.5 rounded-[8px] bg-[#f8fafc] dark:bg-[#162032] border border-[#e5e7eb] dark:border-[#334155]">
+              <img
+                src={mainPhoto.dataUrl}
+                alt={`${activeFormGarment.name} 메인 사진`}
+                className="w-12 h-14 rounded-[6px] object-cover border border-[#cbd5e1] shrink-0 bg-white"
+              />
+              <div className="min-w-0">
+                <div className="text-[12.5px] font-extrabold text-[#111827] dark:text-[#f8fafc] flex items-center gap-1.5 flex-wrap">
+                  <span>{activeFormGarment.name}</span>
+                  <span className="text-[10px] font-bold px-1.5 py-[1px] rounded-full bg-[#fef3c7] text-[#b45309]">
+                    ★ {mainPhoto.isExplicitMain ? '신상 메인' : '대표 사진'}
+                  </span>
+                </div>
+                <div className="text-[11.5px] text-[#6b7280] dark:text-[#94a3b8] mt-0.5">
+                  {matchedNa?.styleCode ? `${matchedNa.styleCode} · ` : ''}{mainPhoto.label} · 1벌 {formatCurrency(activeFormInfo.sellingPrice)}원
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
           {/* 날짜 */}

@@ -23,6 +23,10 @@
     LAST_AUTHOR: "lumie_last_author_v1",
     ACTIVITY_LOG: "lumie_activity_log_v1",
     NEW_ARRIVALS: "lumie_new_arrivals_v1",
+    NEW_ARRIVALS_IDB_ONLY: "lumie_new_arrivals_idb_only_v1",
+    NEW_ARRIVALS_SAVED_AT: "lumie_new_arrivals_saved_at_v1",
+    NEW_ARRIVALS_META: "lumie_new_arrivals_meta_v1",
+    LOCAL_BACKUPS: "lumie_local_backups_v1",
     ORDER_STORES: "app_stores",
     ORDER_RECENT_STORES: "app_recent_store_ids",
     ORDER_GARMENTS: "app_garments",
@@ -126,6 +130,276 @@
       console.error("[LumieBridge] localStorage write failed:", key, e);
       return false;
     }
+  }
+
+  // ──────────────────────────────
+  // 대용량 미디어·백업용 IndexedDB Vault (브라우저 5MB localStorage 한계 완전 해소)
+  // ──────────────────────────────
+  const VAULT_DB_NAME = "lumie_media_vault_v1";
+  const VAULT_STORE = "kv";
+  let vaultDbPromise = null;
+
+  function openMediaVaultDb() {
+    if (vaultDbPromise) return vaultDbPromise;
+    vaultDbPromise = new Promise((resolve, reject) => {
+      try {
+        if (!global.indexedDB) {
+          reject(new Error("IndexedDB not supported"));
+          return;
+        }
+        const req = global.indexedDB.open(VAULT_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(VAULT_STORE)) {
+            db.createObjectStore(VAULT_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => {
+          vaultDbPromise = null;
+          reject(req.error);
+        };
+      } catch (e) {
+        vaultDbPromise = null;
+        reject(e);
+      }
+    });
+    return vaultDbPromise;
+  }
+
+  async function vaultGet(key) {
+    try {
+      const db = await openMediaVaultDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(VAULT_STORE, "readonly");
+        const req = tx.objectStore(VAULT_STORE).get(key);
+        req.onsuccess = () => resolve(req.result !== undefined ? req.result : null);
+        req.onerror = () => resolve(null);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function vaultSet(key, value) {
+    try {
+      const db = await openMediaVaultDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(VAULT_STORE, "readwrite");
+        tx.objectStore(VAULT_STORE).put(value, key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  async function vaultDelete(key) {
+    try {
+      const db = await openMediaVaultDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(VAULT_STORE, "readwrite");
+        tx.objectStore(VAULT_STORE).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  function countPhotosInNewArrivals(list) {
+    if (!Array.isArray(list)) return 0;
+    let count = 0;
+    for (const item of list) {
+      if (!item) continue;
+      for (const c of item.colors || []) {
+        const p = (c && c.photos) || {};
+        if (p.front && p.front.dataUrl) count++;
+        if (p.back && p.back.dataUrl) count++;
+        if (p.side && p.side.dataUrl) count++;
+      }
+      for (const m of item.modelImages || []) {
+        if (m && m.dataUrl) count++;
+      }
+    }
+    return count;
+  }
+
+  function pickMainPhotoKeyForMirror(item) {
+    const colors = Array.isArray(item?.colors) ? item.colors : [];
+    const models = Array.isArray(item?.modelImages) ? item.modelImages : [];
+    const ref = item?.mainPhotoRef;
+    if (ref && ref.type === "color") {
+      const ci = colors.findIndex(
+        (c) => String(c?.name || "").trim().toLowerCase() === String(ref.colorName || "").trim().toLowerCase()
+      );
+      if (ci >= 0 && colors[ci]?.photos?.[ref.slot]?.dataUrl) {
+        return { type: "color", colorIdx: ci, slot: ref.slot };
+      }
+    } else if (ref && ref.type === "model") {
+      const mi = Number(ref.index);
+      if (models[mi]?.dataUrl) {
+        return { type: "model", index: mi };
+      }
+    }
+    for (let i = 0; i < colors.length; i++) {
+      const p = colors[i]?.photos;
+      if (!p) continue;
+      for (const slot of ["front", "back", "side"]) {
+        if (p[slot]?.dataUrl) return { type: "color", colorIdx: i, slot };
+      }
+    }
+    if (models[0]?.dataUrl) return { type: "model", index: 0 };
+    return null;
+  }
+
+  // localStorage 5MB 초과 시에도 각 디자인의 '메인 사진'만 유지해 2번 발주 대시보드 즉시 표시 보장
+  function buildCompactNewArrivalsMirror(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map((item) => {
+      if (!item) return item;
+      const keep = pickMainPhotoKeyForMirror(item);
+      const colors = (item.colors || []).map((c, ci) => {
+        const p = c?.photos || {};
+        return {
+          ...c,
+          photos: {
+            front: keep && keep.type === "color" && keep.colorIdx === ci && keep.slot === "front" ? p.front : null,
+            back: keep && keep.type === "color" && keep.colorIdx === ci && keep.slot === "back" ? p.back : null,
+            side: keep && keep.type === "color" && keep.colorIdx === ci && keep.slot === "side" ? p.side : null,
+          },
+        };
+      });
+      const modelImages = (item.modelImages || []).map((m, mi) =>
+        keep && keep.type === "model" && keep.index === mi ? m : { name: m?.name || "", dataUrl: "" }
+      );
+      return {
+        ...item,
+        colors,
+        modelImages,
+      };
+    });
+  }
+
+  function stripAllPhotosForTinyMirror(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map((item) => ({
+      ...item,
+      colors: (item?.colors || []).map((c) => ({
+        ...c,
+        photos: { front: null, back: null, side: null },
+      })),
+      modelImages: [],
+    }));
+  }
+
+  async function saveNewArrivalsFull(list) {
+    const cleanList = Array.isArray(list) ? list : [];
+    const savedAt = Date.now();
+    const photoCount = countPhotosInNewArrivals(cleanList);
+
+    // 1) 무제한 용량 IndexedDB에 원본 사진 100% 영구 저장
+    const idbOk = await vaultSet(KEYS.NEW_ARRIVALS, cleanList);
+    await vaultSet(KEYS.NEW_ARRIVALS_META, { savedAt, photoCount });
+
+    // 2) localStorage에도 빠른 동기 참조용으로 저장 (용량 부족 시 자동 정리 + 메인사진 미러)
+    const fullStr = JSON.stringify(cleanList);
+    let lsMode = "both";
+    try {
+      localStorage.setItem(KEYS.NEW_ARRIVALS, fullStr);
+      localStorage.removeItem(KEYS.NEW_ARRIVALS_IDB_ONLY);
+    } catch {
+      // 기존 localStorage에 남아있던 대용량 로컬백업을 즉시 비워 공간 확보 후 재시도
+      try {
+        localStorage.removeItem(KEYS.LOCAL_BACKUPS);
+      } catch {}
+      try {
+        localStorage.setItem(KEYS.NEW_ARRIVALS, fullStr);
+        localStorage.removeItem(KEYS.NEW_ARRIVALS_IDB_ONLY);
+      } catch {
+        // 그래도 5MB를 넘는 대규모 사진일 경우: 전체 사진은 IndexedDB에 100% 보존, localStorage에는 각 디자인 메인 사진만 미러 저장
+        try {
+          localStorage.setItem(KEYS.NEW_ARRIVALS, JSON.stringify(buildCompactNewArrivalsMirror(cleanList)));
+          localStorage.setItem(KEYS.NEW_ARRIVALS_IDB_ONLY, "1");
+          lsMode = "idb-with-main-mirror";
+        } catch {
+          try {
+            localStorage.setItem(KEYS.NEW_ARRIVALS, JSON.stringify(stripAllPhotosForTinyMirror(cleanList)));
+            localStorage.setItem(KEYS.NEW_ARRIVALS_IDB_ONLY, "1");
+            lsMode = "idb-with-meta-mirror";
+          } catch {
+            lsMode = "idb-only";
+          }
+        }
+      }
+    }
+
+    try {
+      localStorage.setItem(KEYS.NEW_ARRIVALS_SAVED_AT, String(savedAt));
+    } catch {}
+
+    return { ok: idbOk || lsMode === "both", idbOk, mode: lsMode, savedAt, photoCount };
+  }
+
+  async function loadNewArrivalsFull() {
+    const idbOnly = (() => {
+      try {
+        return localStorage.getItem(KEYS.NEW_ARRIVALS_IDB_ONLY) === "1";
+      } catch {
+        return false;
+      }
+    })();
+    const lsSavedAt = (() => {
+      try {
+        return Number(localStorage.getItem(KEYS.NEW_ARRIVALS_SAVED_AT) || 0);
+      } catch {
+        return 0;
+      }
+    })();
+
+    const [idbList, idbMeta] = await Promise.all([
+      vaultGet(KEYS.NEW_ARRIVALS),
+      vaultGet(KEYS.NEW_ARRIVALS_META),
+    ]);
+    const lsList = safeReadJson(KEYS.NEW_ARRIVALS, null);
+    const idbSavedAt = Number(idbMeta?.savedAt || 0);
+
+    // localStorage가 축소 미러 모드라면 무조건 IndexedDB 원본 반환
+    if (idbOnly && Array.isArray(idbList)) {
+      return idbList;
+    }
+
+    if (Array.isArray(idbList) && Array.isArray(lsList)) {
+      if (idbSavedAt > lsSavedAt) return idbList;
+      if (lsSavedAt > idbSavedAt) {
+        vaultSet(KEYS.NEW_ARRIVALS, lsList).catch(() => {});
+        vaultSet(KEYS.NEW_ARRIVALS_META, { savedAt: lsSavedAt, photoCount: countPhotosInNewArrivals(lsList) }).catch(() => {});
+        return lsList;
+      }
+      return countPhotosInNewArrivals(idbList) >= countPhotosInNewArrivals(lsList) ? idbList : lsList;
+    }
+
+    if (Array.isArray(idbList) && idbList.length > 0) {
+      return idbList;
+    }
+
+    if (Array.isArray(lsList) && lsList.length > 0) {
+      // 최초 1회 IndexedDB로 자동 이관
+      vaultSet(KEYS.NEW_ARRIVALS, lsList).catch(() => {});
+      vaultSet(KEYS.NEW_ARRIVALS_META, {
+        savedAt: lsSavedAt || Date.now(),
+        photoCount: countPhotosInNewArrivals(lsList),
+      }).catch(() => {});
+      return lsList;
+    }
+
+    const ensured = ensureNewArrivalsState();
+    if (Array.isArray(ensured) && ensured.length > 0) {
+      await saveNewArrivalsFull(ensured);
+    }
+    return ensured;
   }
 
   function formatMoney(num) {
@@ -871,7 +1145,16 @@
     }
 
     if (changed) {
-      safeWriteJson(KEYS.NEW_ARRIVALS, list);
+      const isIdbMirror = (() => {
+        try {
+          return localStorage.getItem(KEYS.NEW_ARRIVALS_IDB_ONLY) === "1";
+        } catch {
+          return false;
+        }
+      })();
+      if (!isIdbMirror) {
+        saveNewArrivalsFull(list).catch(() => {});
+      }
     }
     return list;
   }
@@ -1878,6 +2161,12 @@
     requestOpenModule,
     requestSwitchAuthor,
     ensureNewArrivalsState,
+    saveNewArrivalsFull,
+    loadNewArrivalsFull,
+    countPhotosInNewArrivals,
+    vaultGet,
+    vaultSet,
+    vaultDelete,
     syncNewArrivalToOrderAndFactory,
     getLinkedDesignImpact,
     removeNewArrivalFromLinkedModules,

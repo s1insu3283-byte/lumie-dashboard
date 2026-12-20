@@ -56,6 +56,27 @@ export function readNewArrivalsFromStorage(): NewArrivalItemMedia[] {
   }
 }
 
+export async function loadNewArrivalsAsync(): Promise<NewArrivalItemMedia[]> {
+  try {
+    const win = window as unknown as {
+      LumieBridge?: { loadNewArrivalsFull?: () => Promise<NewArrivalItemMedia[]> };
+    };
+    const parentWin = window.parent as unknown as {
+      LumieBridge?: { loadNewArrivalsFull?: () => Promise<NewArrivalItemMedia[]> };
+    };
+    const loader =
+      win.LumieBridge?.loadNewArrivalsFull ||
+      parentWin?.LumieBridge?.loadNewArrivalsFull;
+    if (typeof loader === 'function') {
+      const full = await loader();
+      if (Array.isArray(full)) return full;
+    }
+  } catch {
+    // fallback to localStorage
+  }
+  return readNewArrivalsFromStorage();
+}
+
 function normalizeName(str?: string): string {
   return String(str || '').trim().toLowerCase();
 }

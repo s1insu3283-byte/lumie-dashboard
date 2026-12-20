@@ -254,7 +254,7 @@
   }
 
   // ──────────────────────────────
-  // 통합 스냅샷 수집 / 적용
+  // 통합 스냅샷 수집 / 적용 (IndexedDB 원본 신상 사진 포함)
   // ──────────────────────────────
   function collectSnapshot() {
     const data = {};
@@ -278,24 +278,59 @@
     };
   }
 
-  function applySnapshot(snapshot, { reason = "cloud-pulled", author = null, revision = null, updatedAt = null } = {}) {
+  async function collectSnapshotAsync() {
+    const snapshot = collectSnapshot();
+    const b = getBridge();
+    if (b && typeof b.loadNewArrivalsFull === "function") {
+      try {
+        const fullNA = await b.loadNewArrivalsFull();
+        if (Array.isArray(fullNA)) {
+          snapshot.data.lumie_new_arrivals_v1 = fullNA;
+        }
+      } catch (e) {
+        console.warn("[LumieCloud] loadNewArrivalsFull fallback:", e);
+      }
+    }
+    return snapshot;
+  }
+
+  async function applySnapshot(snapshot, { reason = "cloud-pulled", author = null, revision = null, updatedAt = null } = {}) {
     if (!snapshot || typeof snapshot !== "object" || !snapshot.data || typeof snapshot.data !== "object") {
       return false;
     }
 
+    const b = getBridge();
     const data = snapshot.data;
+
+    // 레거시 대용량 로컬백업이 localStorage를 점유하고 있으면 먼저 비워 용량 확보
+    try {
+      localStorage.removeItem(LOCAL_BACKUPS_KEY);
+    } catch {}
+
     for (const key of SYNC_DATA_KEYS) {
-      if (Object.prototype.hasOwnProperty.call(data, key) && data[key] !== undefined) {
-        const val = typeof data[key] === "string" ? data[key] : JSON.stringify(data[key]);
-        try {
-          localStorage.setItem(key, val);
-        } catch (e) {
-          console.error("[LumieCloud] applySnapshot key error:", key, e);
-        }
+      if (!Object.prototype.hasOwnProperty.call(data, key) || data[key] === undefined) continue;
+      if (key === "lumie_new_arrivals_v1" && b && typeof b.saveNewArrivalsFull === "function") {
+        const parsedList =
+          typeof data[key] === "string"
+            ? (() => {
+                try {
+                  return JSON.parse(data[key]);
+                } catch {
+                  return [];
+                }
+              })()
+            : data[key];
+        await b.saveNewArrivalsFull(Array.isArray(parsedList) ? parsedList : []);
+        continue;
+      }
+      const val = typeof data[key] === "string" ? data[key] : JSON.stringify(data[key]);
+      try {
+        localStorage.setItem(key, val);
+      } catch (e) {
+        console.error("[LumieCloud] applySnapshot key error:", key, e);
       }
     }
 
-    const b = getBridge();
     try {
       b?.syncStorePaymentsToPartnership?.();
     } catch {}
@@ -447,7 +482,7 @@
         return { ok: true, updated: false };
       }
 
-      applySnapshot(row.payload, {
+      await applySnapshot(row.payload, {
         reason: "cloud-pulled",
         author: row.updated_by || "다른 기기",
         revision: Number(row.revision || 0),
@@ -527,7 +562,7 @@
       const op = getActiveAuthor();
 
       setSyncMeta({ revision: nextRev, updatedAt: nowIso, updatedBy: op });
-      const snapshot = collectSnapshot();
+      const snapshot = await collectSnapshotAsync();
       snapshot.revision = nextRev;
 
       const res = await fetch(`${cfg.url}/rest/v1/lumie_sync_state`, {
@@ -615,7 +650,7 @@
     if (!isConfigured()) return { ok: false, error: "클라우드가 연결되어 있지 않습니다." };
     const cfg = getConfig();
     const op = getActiveAuthor();
-    const snapshot = collectSnapshot();
+    const snapshot = await collectSnapshotAsync();
     const finalLabel = String(label || "").trim() || `${getNowLabel()} 백업`;
 
     try {
@@ -675,7 +710,7 @@
       // 복원 직전 현재 상태를 로컬 안전백업에 먼저 저장 (실수 방지)
       createLocalBackup(`복원 직전 자동 안전백업 (${getNowLabel()})`);
 
-      applySnapshot(row.payload, { reason: "backup-restored", author: getActiveAuthor() });
+      await applySnapshot(row.payload, { reason: "backup-restored", author: getActiveAuthor() });
       getBridge()?.logActivity?.("portal", "클라우드 백업 복원", `'${row.label}' 시점으로 전체 데이터 복원`, null, getActiveAuthor());
 
       // 복원된 상태를 클라우드 최신본으로 즉시 푸시하여 다른 컴퓨터도 함께 복원
@@ -701,16 +736,48 @@
   }
 
   // ──────────────────────────────
-  // 백업 공간 ②: 브라우저 내장 안전 백업 (오프라인에서도 최대 15개 보관)
+  // 백업 공간 ②: 브라우저 내장 안전 백업 (IndexedDB 영구 보관 — localStorage 5MB 용량 절약)
   // ──────────────────────────────
+  let localBackupsCache = [];
+  let localBackupsHydrated = false;
+
+  async function hydrateLocalBackupsFromVault() {
+    const b = getBridge();
+    // 기존 localStorage에 쌓여있던 대용량 로컬백업을 IndexedDB로 이관하고 localStorage 즉시 해제
+    const legacyLs = safeReadJson(LOCAL_BACKUPS_KEY, null);
+    if (b && typeof b.vaultGet === "function") {
+      const idbArr = await b.vaultGet(LOCAL_BACKUPS_KEY);
+      if (Array.isArray(idbArr) && idbArr.length > 0) {
+        localBackupsCache = idbArr;
+      } else if (Array.isArray(legacyLs) && legacyLs.length > 0) {
+        localBackupsCache = legacyLs.slice(0, MAX_LOCAL_BACKUPS);
+        await b.vaultSet(LOCAL_BACKUPS_KEY, localBackupsCache);
+      }
+      if (legacyLs !== null) {
+        try {
+          localStorage.removeItem(LOCAL_BACKUPS_KEY);
+        } catch {}
+      }
+    } else if (Array.isArray(legacyLs)) {
+      localBackupsCache = legacyLs;
+    }
+    localBackupsHydrated = true;
+    return localBackupsCache;
+  }
+
+  // 포털 부팅 시 즉시 이관 실행하여 localStorage 공간 확보
+  hydrateLocalBackupsFromVault().catch(() => {});
+
   function listLocalBackups() {
-    const arr = safeReadJson(LOCAL_BACKUPS_KEY, []);
-    return Array.isArray(arr) ? arr : [];
+    if (!localBackupsHydrated && localBackupsCache.length === 0) {
+      const legacy = safeReadJson(LOCAL_BACKUPS_KEY, []);
+      if (Array.isArray(legacy) && legacy.length > 0) return legacy;
+    }
+    return Array.isArray(localBackupsCache) ? [...localBackupsCache] : [];
   }
 
   function createLocalBackup(label = "") {
     if (isFactoryViewer()) return null;
-    const list = listLocalBackups();
     const item = {
       id: `lb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       label: String(label || "").trim() || `${getNowLabel()} 안전백업`,
@@ -718,23 +785,33 @@
       createdBy: getActiveAuthor(),
       payload: collectSnapshot(),
     };
-    list.unshift(item);
-    if (list.length > MAX_LOCAL_BACKUPS) list.length = MAX_LOCAL_BACKUPS;
-    // 용량 초과 시 오래된 백업부터 자동 정리하며 저장
-    while (list.length > 0) {
-      if (safeWriteJson(LOCAL_BACKUPS_KEY, list)) break;
-      list.pop();
-    }
+    const b = getBridge();
+    // 비동기로 IndexedDB 원본 사진 포함 전체 스냅샷을 안전하게 보관
+    collectSnapshotAsync()
+      .then((fullSnap) => {
+        item.payload = fullSnap;
+        const list = listLocalBackups().filter((x) => x.id !== item.id);
+        list.unshift(item);
+        if (list.length > MAX_LOCAL_BACKUPS) list.length = MAX_LOCAL_BACKUPS;
+        localBackupsCache = list;
+        localBackupsHydrated = true;
+        if (b && typeof b.vaultSet === "function") {
+          return b.vaultSet(LOCAL_BACKUPS_KEY, list);
+        }
+        return false;
+      })
+      .catch(() => {});
     return item;
   }
 
   async function restoreLocalBackup(backupId) {
     if (!isBackupOwner()) return { ok: false, error: "백업 복원은 '신인수' 비밀번호 로그인 후에만 가능합니다." };
+    await hydrateLocalBackupsFromVault();
     const list = listLocalBackups();
     const target = list.find((x) => x.id === backupId);
     if (!target || !target.payload) return { ok: false, error: "해당 로컬 백업을 찾을 수 없습니다." };
 
-    applySnapshot(target.payload, { reason: "local-backup-restored", author: getActiveAuthor() });
+    await applySnapshot(target.payload, { reason: "local-backup-restored", author: getActiveAuthor() });
     getBridge()?.logActivity?.("portal", "로컬 백업 복원", `'${target.label}' 시점으로 전체 데이터 복원`, null, getActiveAuthor());
 
     if (isConfigured()) {
@@ -746,7 +823,14 @@
   function deleteLocalBackup(backupId) {
     if (!isBackupOwner()) return;
     const next = listLocalBackups().filter((x) => x.id !== backupId);
-    safeWriteJson(LOCAL_BACKUPS_KEY, next);
+    localBackupsCache = next;
+    const b = getBridge();
+    if (b && typeof b.vaultSet === "function") {
+      b.vaultSet(LOCAL_BACKUPS_KEY, next).catch(() => {});
+    }
+    try {
+      localStorage.removeItem(LOCAL_BACKUPS_KEY);
+    } catch {}
   }
 
   // ──────────────────────────────
@@ -766,18 +850,21 @@
 
   function downloadJsonBackup() {
     if (!isBackupOwner()) return false;
-    const snapshot = collectSnapshot();
     const filename = formatDateBackupFilename(new Date(), false);
-    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    getBridge()?.logActivity?.("portal", "파일 백업 다운로드", filename, null, getActiveAuthor());
+    collectSnapshotAsync()
+      .then((snapshot) => {
+        const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        getBridge()?.logActivity?.("portal", "파일 백업 다운로드", filename, null, getActiveAuthor());
+      })
+      .catch(() => {});
     return filename;
   }
 
@@ -796,7 +883,7 @@
             return;
           }
           createLocalBackup(`파일 복원 직전 자동 안전백업 (${getNowLabel()})`);
-          applySnapshot(parsed, { reason: "file-backup-restored", author: getActiveAuthor() });
+          await applySnapshot(parsed, { reason: "file-backup-restored", author: getActiveAuthor() });
           getBridge()?.logActivity?.("portal", "백업 파일 복원", `${file.name} 파일에서 전체 데이터 복원`, null, getActiveAuthor());
           if (isConfigured()) {
             await pushNow({ silent: false });
@@ -916,7 +1003,7 @@
   }
 
   async function writeSnapshotToHandle(handle, label = "") {
-    const snapshot = collectSnapshot();
+    const snapshot = await collectSnapshotAsync();
     snapshot.backupLabel = String(label || "").trim() || `${getNowLabel()} 아이클라우드 백업`;
     const jsonText = JSON.stringify(snapshot, null, 2);
 
@@ -1037,7 +1124,7 @@
         return { ok: false, error: "올바른 LUMIE 백업 파일이 아닙니다." };
       }
       createLocalBackup(`아이클라우드 복원 직전 자동 안전백업 (${getNowLabel()})`);
-      applySnapshot(parsed, { reason: "icloud-backup-restored", author: getActiveAuthor() });
+      await applySnapshot(parsed, { reason: "icloud-backup-restored", author: getActiveAuthor() });
       getBridge()?.logActivity?.("portal", "아이클라우드 백업 복원", `${handle.name}/${filename} 시점으로 전체 복원`, null, getActiveAuthor());
       if (isConfigured()) {
         await pushNow({ silent: false });

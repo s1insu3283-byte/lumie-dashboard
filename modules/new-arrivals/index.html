@@ -690,7 +690,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <script src="../../assets/lumie-bridge.js?v=20261219"></script>
+  <script src="../../assets/lumie-bridge.js?v=20261220b"></script>
   <script>
     (function () {
       "use strict";
@@ -895,7 +895,7 @@
         return item;
       }
 
-      function loadItems() {
+      function loadItemsSync() {
         if (B && typeof B.ensureNewArrivalsState === "function") {
           return B.ensureNewArrivalsState().map(ensureItemSchema);
         }
@@ -906,7 +906,25 @@
         return [];
       }
 
-      function saveItemsToStorage() {
+      async function loadItemsAsync() {
+        if (B && typeof B.loadNewArrivalsFull === "function") {
+          try {
+            const full = await B.loadNewArrivalsFull();
+            if (Array.isArray(full)) return full.map(ensureItemSchema);
+          } catch {}
+        }
+        return loadItemsSync();
+      }
+
+      async function saveItemsToStorage() {
+        if (B && typeof B.saveNewArrivalsFull === "function") {
+          const res = await B.saveNewArrivalsFull(state.items);
+          if (!res || !res.ok) {
+            showToast("⚠️ 저장 중 일시 오류가 발생했습니다. 다시 시도해 주세요.");
+            return false;
+          }
+          return true;
+        }
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
           return true;
@@ -914,6 +932,27 @@
           showToast("⚠️ 브라우저 저장 공간이 부족합니다. 사진 수를 줄이거나 백업 후 정리해 주세요.");
           return false;
         }
+      }
+
+      // 사진 업로드·삭제·메인 지정 시 '저장' 버튼을 누르지 않아도 즉시 IndexedDB+로컬+2번발주+클라우드에 반영
+      async function commitDraftMediaNow(toastMsg) {
+        const idx = state.items.findIndex(i => i.id === state.activeDetailId);
+        if (idx < 0 || !state.draftItem) return false;
+        state.draftItem.updatedAt = todayStr();
+        state.draftItem.author = getOperator();
+        state.items[idx] = JSON.parse(JSON.stringify(state.draftItem));
+        const ok = await saveItemsToStorage();
+        renderAll();
+        if (ok && B && typeof B.broadcast === "function") {
+          B.broadcast({
+            type: "lumie:new-arrivals-updated",
+            reason: "media-updated",
+            garmentId: state.draftItem.linkedGarmentId || state.draftItem.id,
+            designName: state.draftItem.name
+          });
+        }
+        if (ok && toastMsg) showToast(toastMsg);
+        return ok;
       }
 
       // 실제 2번 발주 누적 주문 수량 조회 (읽기 전용)
@@ -1049,12 +1088,16 @@
           const img = new Image();
           img.onload = () => {
             const canvas = document.createElement("canvas");
-            const maxW = 380;
-            const scale = Math.min(1, maxW / img.width);
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-            callback({ name: file.name, dataUrl: canvas.toDataURL("image/jpeg", 0.68) });
+            const maxW = 340;
+            const maxH = 440;
+            const scale = Math.min(1, maxW / img.width, maxH / img.height);
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            callback({ name: file.name, dataUrl: canvas.toDataURL("image/jpeg", 0.62) });
           };
           img.src = ev.target.result;
         };
@@ -1253,7 +1296,10 @@
                       <span class="swatch" style="background:${activeColor.hex}; border-color:rgba(255,255,255,0.6);"></span>
                       <span>${escapeHtml(activeColor.name)}${chosenPhoto ? ` · ${sideLabel}` : fallbackModel ? " · 모델컷" : ""}</span>
                     </span>
-                    ${hasMulti ? `<button type="button" class="flip-btn" data-id="${escapeHtml(item.id)}">🔄 앞/뒤</button>` : ""}
+                    <div style="display:flex; align-items:center; gap:4px;">
+                      ${chosenPhoto && actualSide ? `<button type="button" class="flip-btn card-set-main-btn" data-id="${escapeHtml(item.id)}" data-cname="${escapeHtml(activeColor.name)}" data-slot="${actualSide}" style="${isShowingMain ? "background:#d97706;color:#fff;border-color:#fde68a;" : ""}" title="현재 보이는 사진을 2번 발주 메인 사진으로 지정">${isShowingMain ? "★ 메인" : "☆ 메인 지정"}</button>` : ""}
+                      ${hasMulti ? `<button type="button" class="flip-btn" data-id="${escapeHtml(item.id)}">🔄 앞/뒤</button>` : ""}
+                    </div>
                   </div>` : ""}
               </div>
 
@@ -1309,7 +1355,30 @@
             renderAll();
           });
         });
-        container.querySelectorAll(".flip-btn").forEach(btn => {
+        container.querySelectorAll(".card-set-main-btn").forEach(btn => {
+          btn.addEventListener("click", async e => {
+            e.stopPropagation();
+            const item = state.items.find(i => i.id === btn.dataset.id);
+            if (!item) return;
+            const cname = btn.dataset.cname;
+            const slot = btn.dataset.slot;
+            item.mainPhotoRef = { type: "color", colorName: cname, slot };
+            item.updatedAt = todayStr();
+            item.author = getOperator();
+            const ok = await saveItemsToStorage();
+            renderAll();
+            if (ok && B && typeof B.broadcast === "function") {
+              B.broadcast({
+                type: "lumie:new-arrivals-updated",
+                reason: "media-updated",
+                garmentId: item.linkedGarmentId || item.id,
+                designName: item.name
+              });
+            }
+            if (ok) showToast(`★ "${item.name}" 메인 사진 지정 완료! (2번 발주 3단계에 즉시 반영)`);
+          });
+        });
+        container.querySelectorAll(".flip-btn:not(.card-set-main-btn)").forEach(btn => {
           btn.addEventListener("click", e => {
             e.stopPropagation();
             const item = state.items.find(i => i.id === btn.dataset.id);
@@ -1777,22 +1846,22 @@
             });
           });
           body.querySelectorAll(".set-main-color-btn").forEach(btn => {
-            btn.addEventListener("click", e => {
+            btn.addEventListener("click", async e => {
               e.stopPropagation();
               const cname = btn.dataset.cname;
               const slot = btn.dataset.slot;
               d.mainPhotoRef = { type: "color", colorName: cname, slot };
               renderDetailModal();
-              showToast(`★ [${cname} · ${getSlotKoreanLabel(slot)}] 메인 사진 지정됨 (저장 시 2번 발주 반영)`);
+              await commitDraftMediaNow(`★ [${cname} · ${getSlotKoreanLabel(slot)}] 메인 사진 저장 완료! 2번 발주에 즉시 반영됩니다.`);
             });
           });
           body.querySelectorAll(".set-main-model-btn").forEach(btn => {
-            btn.addEventListener("click", e => {
+            btn.addEventListener("click", async e => {
               e.stopPropagation();
               const idx = Number(btn.dataset.idx);
               d.mainPhotoRef = { type: "model", index: idx };
               renderDetailModal();
-              showToast("★ [모델 착장/디테일] 메인 사진 지정됨 (저장 시 2번 발주 반영)");
+              await commitDraftMediaNow("★ [모델 착장/디테일] 메인 사진 저장 완료! 2번 발주에 즉시 반영됩니다.");
             });
           });
           document.getElementById("addColorBtn").addEventListener("click", () => {
@@ -1808,14 +1877,19 @@
               const file = e.target.files && e.target.files[0];
               if (!file) return;
               const cIdx = Number(inp.dataset.cidx), slot = inp.dataset.slot;
-              resizeImageFile(file, imgObj => {
+              resizeImageFile(file, async imgObj => {
                 d.colors[cIdx].photos[slot] = imgObj;
+                // 아직 지정된 메인 사진이 없으면 첫 등록 사진을 자동으로 메인 사진 지정
+                if (!d.mainPhotoRef) {
+                  d.mainPhotoRef = { type: "color", colorName: d.colors[cIdx].name, slot };
+                }
                 renderDetailModal();
+                await commitDraftMediaNow(`📷 ${d.colors[cIdx].name} (${getSlotKoreanLabel(slot)}) 사진 자동 저장 완료!`);
               });
             });
           });
           body.querySelectorAll(".remove-slot-btn").forEach(btn => {
-            btn.addEventListener("click", () => {
+            btn.addEventListener("click", async () => {
               const cIdx = Number(btn.dataset.cidx);
               const slot = btn.dataset.slot;
               const cName = d.colors[cIdx] && d.colors[cIdx].name;
@@ -1824,6 +1898,7 @@
                 d.mainPhotoRef = null;
               }
               renderDetailModal();
+              await commitDraftMediaNow("사진 삭제가 자동 저장되었습니다.");
             });
           });
           body.querySelectorAll(".color-batch-upload").forEach(inp => {
@@ -1832,7 +1907,7 @@
               const cIdx = Number(inp.dataset.cidx);
               let done = 0;
               files.forEach(file => {
-                resizeImageFile(file, imgObj => {
+                resizeImageFile(file, async imgObj => {
                   const p = d.colors[cIdx].photos;
                   let slot = detectSlotFromFilename(file.name);
                   if (p[slot]) {
@@ -1840,9 +1915,12 @@
                     if (empty) slot = empty;
                   }
                   p[slot] = imgObj;
+                  if (!d.mainPhotoRef) {
+                    d.mainPhotoRef = { type: "color", colorName: d.colors[cIdx].name, slot };
+                  }
                   if (++done === files.length) {
                     renderDetailModal();
-                    showToast(`${d.colors[cIdx].name} 사진 ${files.length}장 매칭 완료!`);
+                    await commitDraftMediaNow(`${d.colors[cIdx].name} 사진 ${files.length}장 매칭 및 자동 저장 완료!`);
                   }
                 });
               });
@@ -1854,20 +1932,27 @@
             const sortedColors = d.colors.map((c, idx) => ({ name: c.name.normalize("NFC"), idx })).sort((a, b) => b.name.length - a.name.length);
             let done = 0, cCnt = 0, mCnt = 0;
             files.forEach(file => {
-              resizeImageFile(file, imgObj => {
+              resizeImageFile(file, async imgObj => {
                 const fn = file.name.normalize("NFC");
                 const isModel = fn.includes("모델") || fn.toLowerCase().includes("model");
                 const hit = sortedColors.find(sc => fn.includes(sc.name));
                 if (hit && !isModel) {
-                  d.colors[hit.idx].photos[detectSlotFromFilename(fn)] = imgObj;
+                  const slot = detectSlotFromFilename(fn);
+                  d.colors[hit.idx].photos[slot] = imgObj;
+                  if (!d.mainPhotoRef) {
+                    d.mainPhotoRef = { type: "color", colorName: d.colors[hit.idx].name, slot };
+                  }
                   cCnt++;
                 } else {
                   d.modelImages.push(imgObj);
+                  if (!d.mainPhotoRef) {
+                    d.mainPhotoRef = { type: "model", index: d.modelImages.length - 1 };
+                  }
                   mCnt++;
                 }
                 if (++done === files.length) {
                   renderDetailModal();
-                  showToast(`자동 매칭 완료! 컬러 슬롯 ${cCnt}장 · 모델/공통 ${mCnt}장`);
+                  await commitDraftMediaNow(`자동 매칭 및 저장 완료! 컬러 슬롯 ${cCnt}장 · 모델/공통 ${mCnt}장`);
                 }
               });
             });
@@ -1876,14 +1961,20 @@
             const files = Array.from(e.target.files || []).slice(0, 8);
             let done = 0;
             files.forEach(file => {
-              resizeImageFile(file, imgObj => {
+              resizeImageFile(file, async imgObj => {
                 d.modelImages.push(imgObj);
-                if (++done === files.length) renderDetailModal();
+                if (!d.mainPhotoRef) {
+                  d.mainPhotoRef = { type: "model", index: d.modelImages.length - 1 };
+                }
+                if (++done === files.length) {
+                  renderDetailModal();
+                  await commitDraftMediaNow(`모델·디테일 사진 ${files.length}장 자동 저장 완료!`);
+                }
               });
             });
           });
           body.querySelectorAll(".remove-model-img-btn").forEach(btn => {
-            btn.addEventListener("click", () => {
+            btn.addEventListener("click", async () => {
               const delIdx = Number(btn.dataset.idx);
               d.modelImages.splice(delIdx, 1);
               if (d.mainPhotoRef && d.mainPhotoRef.type === "model") {
@@ -1894,6 +1985,7 @@
                 }
               }
               renderDetailModal();
+              await commitDraftMediaNow("사진 삭제가 자동 저장되었습니다.");
             });
           });
           body.querySelectorAll(".zoom-slot-img").forEach(img => {
@@ -2222,14 +2314,35 @@
           btn.addEventListener("click", () => { state.activeDetailTab = btn.dataset.dtab; renderDetailModal(); });
         });
         document.getElementById("dCloseBtn").addEventListener("click", closeDetailModal);
-        document.getElementById("dGoOrderBtn").addEventListener("click", () => {
+        document.getElementById("dGoOrderBtn").addEventListener("click", async () => {
           if (state.draftItem) {
+            const idx = state.items.findIndex(i => i.id === state.activeDetailId);
+            if (idx >= 0) {
+              const op = getOperator();
+              state.draftItem.updatedAt = todayStr();
+              state.draftItem.author = op;
+              state.items[idx] = JSON.parse(JSON.stringify(state.draftItem));
+              await saveItemsToStorage();
+              if (B && B.syncNewArrivalToOrderAndFactory) {
+                const res = B.syncNewArrivalToOrderAndFactory(state.draftItem, {
+                  oldName: state.draftOriginalName,
+                  author: op,
+                  isNew: false
+                });
+                if (res && res.garmentId && state.draftItem.linkedGarmentId !== res.garmentId) {
+                  state.draftItem.linkedGarmentId = res.garmentId;
+                  state.items[idx] = JSON.parse(JSON.stringify(state.draftItem));
+                  await saveItemsToStorage();
+                }
+              }
+            }
             localStorage.setItem("app_selected_garment_id", state.draftItem.linkedGarmentId || state.draftItem.id);
           }
           closeDetailModal();
+          renderAll();
           if (B && B.requestOpenModule) B.requestOpenModule("order");
         });
-        document.getElementById("dSaveBtn").addEventListener("click", () => {
+        document.getElementById("dSaveBtn").addEventListener("click", async () => {
           const idx = state.items.findIndex(i => i.id === state.activeDetailId);
           if (idx < 0 || !state.draftItem) return;
           const cleanName = String(state.draftItem.name || "").trim();
@@ -2242,9 +2355,10 @@
           state.draftItem.syncedToOrder = true;
           state.draftItem.syncedAt = todayStr();
 
-          // 먼저 신상 저장소(사진·메인사진 포함)를 기록한 뒤 타 모듈 브로드캐스트 실행
+          // 먼저 무제한 IndexedDB + 로컬 저장소에 사진·메인사진 100% 영구 기록 후 타 모듈 브로드캐스트 실행
           state.items[idx] = state.draftItem;
-          saveItemsToStorage();
+          const savedOk = await saveItemsToStorage();
+          if (!savedOk) return;
 
           if (B && B.syncNewArrivalToOrderAndFactory) {
             const res = B.syncNewArrivalToOrderAndFactory(state.draftItem, {
@@ -2255,7 +2369,7 @@
             if (res && res.garmentId && state.draftItem.linkedGarmentId !== res.garmentId) {
               state.draftItem.linkedGarmentId = res.garmentId;
               state.items[idx] = state.draftItem;
-              saveItemsToStorage();
+              await saveItemsToStorage();
             }
           }
 
@@ -2272,11 +2386,11 @@
         const delModal = document.getElementById("deleteModal");
         document.getElementById("delCloseBtn").addEventListener("click", () => { delModal.hidden = true; });
         document.getElementById("delCancelBtn").addEventListener("click", () => { delModal.hidden = true; });
-        document.getElementById("delConfirmBtn").addEventListener("click", () => {
+        document.getElementById("delConfirmBtn").addEventListener("click", async () => {
           const target = state.items.find(i => i.id === state.pendingDeleteId);
           if (!target) { delModal.hidden = true; return; }
           state.items = state.items.filter(i => i.id !== target.id);
-          saveItemsToStorage();
+          await saveItemsToStorage();
           if (B && B.removeNewArrivalFromLinkedModules) {
             B.removeNewArrivalFromLinkedModules({
               id: target.linkedGarmentId || target.id,
@@ -2297,7 +2411,7 @@
         document.getElementById("openNewModalBtn").addEventListener("click", () => { newModal.hidden = false; });
         document.getElementById("nCloseBtn").addEventListener("click", () => { newModal.hidden = true; });
         document.getElementById("nCancelBtn").addEventListener("click", () => { newModal.hidden = true; });
-        document.getElementById("newForm").addEventListener("submit", e => {
+        document.getElementById("newForm").addEventListener("submit", async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
           const name = String(fd.get("name") || "").trim();
@@ -2357,14 +2471,18 @@
             notes: [{ author: op, date: todayStr(), text: "① 신상 등록 → 2번 발주 대시보드 및 5번 공장 발주 즉시 자동 연동 완료" }]
           });
 
-          // 2번 발주 + 5번 공장 즉시 연동
+          // 먼저 IndexedDB+로컬에 저장한 뒤 2번 발주 + 5번 공장 즉시 연동
+          state.items.unshift(newItem);
+          await saveItemsToStorage();
+
           if (B && B.syncNewArrivalToOrderAndFactory) {
             const res = B.syncNewArrivalToOrderAndFactory(newItem, { author: op, isNew: true });
-            if (res && res.garmentId) newItem.linkedGarmentId = res.garmentId;
+            if (res && res.garmentId && newItem.linkedGarmentId !== res.garmentId) {
+              newItem.linkedGarmentId = res.garmentId;
+              await saveItemsToStorage();
+            }
           }
 
-          state.items.unshift(newItem);
-          saveItemsToStorage();
           e.target.reset();
           initNewFormDates();
           newModal.hidden = true;
@@ -2380,20 +2498,22 @@
         lb.addEventListener("click", e => { if (e.target === lb) lb.hidden = true; });
 
         // 포털 브릿지 실시간 메시지 수신 (작업자 전환 / 클라우드 동기화 / 2번 발주에서 원가수정 바로가기)
-        window.addEventListener("message", e => {
+        window.addEventListener("message", async e => {
           const msg = e.data;
           if (!msg || !msg._lumie) return;
           if (msg.type === "lumie:author-changed" || msg.type === "lumie:module-activated") {
             state.author = msg.author || getOperator();
-            state.items = loadItems();
-            renderAll();
+            if (!state.activeDetailId) {
+              state.items = await loadItemsAsync();
+              renderAll();
+            }
           } else if (msg.type === "lumie:cloud-pulled" || msg.type === "lumie:new-arrivals-updated") {
             if (!state.activeDetailId) {
-              state.items = loadItems();
+              state.items = await loadItemsAsync();
               renderAll();
             }
           } else if (msg.type === "lumie:open-new-arrival-cost" && msg.garmentId) {
-            state.items = loadItems();
+            state.items = await loadItemsAsync();
             renderAll();
             openDetailModal(msg.garmentId, msg.tab || "cost");
           }
@@ -2412,10 +2532,16 @@
         } catch {}
       }
 
-      state.items = loadItems();
+      state.items = loadItemsSync();
       initEvents();
       renderAll();
-      consumePendingDeepLink();
+      loadItemsAsync().then(fullItems => {
+        if (Array.isArray(fullItems) && !state.activeDetailId) {
+          state.items = fullItems;
+          renderAll();
+        }
+        consumePendingDeepLink();
+      });
     })();
   </script>
 </body>

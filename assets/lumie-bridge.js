@@ -35,6 +35,7 @@
     STORE_LEDGER: "shin_kim_store_ledger_v2",
     PARTNERSHIP: "partnership_ledger_v1",
     FACTORY: "lumie_factory_order_dashboard_v1",
+    INVENTORY: "lumie_inventory_dashboard_v1",
   };
 
   const MODULE_META = {
@@ -43,8 +44,9 @@
     "store-ledger": { num: 3, name: "매장별 입출금", color: "#2563EB" },
     partnership: { num: 4, name: "자금관리", color: "#059669" },
     factory: { num: 5, name: "공장 발주 대시보드", color: "#C2410C" },
-    strategy: { num: 6, name: "사업전략 보고서", color: "#7C3AED" },
-    checklist: { num: 7, name: "수출 체크리스트", color: "#D97706" },
+    inventory: { num: 6, name: "재고 관리 대시보드", color: "#0F766E" },
+    strategy: { num: 6, name: "사업전략 보고서 (이전)", color: "#7C3AED" },
+    checklist: { num: 7, name: "수출 체크리스트 (이전)", color: "#D97706" },
     portal: { num: 0, name: "통합 메인", color: "#6E5548" },
   };
 
@@ -2038,6 +2040,7 @@
     const ledger = safeReadJson(KEYS.STORE_LEDGER, null);
     const partnership = safeReadJson(KEYS.PARTNERSHIP, null);
     const factory = safeReadJson(KEYS.FACTORY, null);
+    const inventory = safeReadJson(KEYS.INVENTORY, null);
 
     const newArrivalCount = Array.isArray(newArrivals) ? newArrivals.length : 0;
     const newArrivalColorCount = Array.isArray(newArrivals)
@@ -2094,6 +2097,76 @@
         : 0;
     }
 
+    // 6번 재고 관리 요약 집계 (공장 생산 - 매장 발주 = 자동 남는 수량 + 수동 재고 변동)
+    let inventoryTotalStock = 0;
+    let inventoryLeftover = 0;
+    {
+      const skuMap = new Map(); // designKey::color -> { ord, prod, extra, inQ, outQ, adj }
+      const dIdToKey = new Map();
+      const nameToKey = new Map();
+      const normKey = (s) => String(s || "").trim().toLowerCase();
+      if (Array.isArray(newArrivals)) {
+        for (const na of newArrivals) {
+          if (!na || !na.name) continue;
+          const k = na.linkedGarmentId || na.id;
+          dIdToKey.set(na.id, k);
+          if (na.linkedGarmentId) dIdToKey.set(na.linkedGarmentId, k);
+          nameToKey.set(normKey(na.name), k);
+        }
+      }
+      if (factory && Array.isArray(factory.designs)) {
+        for (const fd of factory.designs) {
+          if (!fd) continue;
+          const k =
+            (fd.linkedGarmentId && dIdToKey.get(fd.linkedGarmentId)) ||
+            nameToKey.get(normKey(fd.name)) ||
+            fd.linkedGarmentId ||
+            fd.id;
+          dIdToKey.set(fd.id, k);
+          if (fd.name) nameToKey.set(normKey(fd.name), k);
+        }
+      }
+      const ensureSku = (dKey, color) => {
+        if (!dKey) return null;
+        const c = String(color || "기본").trim();
+        const sk = `${dKey}::${c}`;
+        if (!skuMap.has(sk)) skuMap.set(sk, { ord: 0, prod: 0, extra: 0, inQ: 0, outQ: 0, adj: 0 });
+        return skuMap.get(sk);
+      };
+      if (factory && Array.isArray(factory.orders)) {
+        for (const o of factory.orders) {
+          const dKey = dIdToKey.get(o.designId) || nameToKey.get(normKey(o.designName)) || o.designId;
+          const b = ensureSku(dKey, o.color);
+          if (b) b.ord += Math.max(0, Number(o.quantity || 0));
+        }
+      }
+      if (factory && Array.isArray(factory.dailyWorkLogs)) {
+        for (const l of factory.dailyWorkLogs) {
+          const dKey = dIdToKey.get(l.designId) || nameToKey.get(normKey(l.designName)) || l.designId;
+          const b = ensureSku(dKey, l.color);
+          if (b) b.prod += Math.max(0, Number(l.quantity || 0));
+        }
+      }
+      if (inventory && Array.isArray(inventory.movements)) {
+        for (const mv of inventory.movements) {
+          const dKey = dIdToKey.get(mv.designKey) || nameToKey.get(normKey(mv.designName)) || mv.designKey;
+          const b = ensureSku(dKey, mv.color);
+          if (!b) continue;
+          const q = Math.abs(Number(mv.qty || 0));
+          if (mv.type === "surplus_in") b.extra += q;
+          else if (mv.type === "stock_in") b.inQ += q;
+          else if (mv.type === "stock_out" || mv.type === "defect_out") b.outQ += q;
+          else if (mv.type === "adjust") b.adj += Number(mv.delta || 0);
+        }
+      }
+      skuMap.forEach((b) => {
+        const leftover = Math.max(0, b.prod - b.ord) + b.extra;
+        const cur = Math.max(0, leftover + b.inQ - b.outQ + b.adj);
+        inventoryLeftover += leftover;
+        inventoryTotalStock += cur;
+      });
+    }
+
     return {
       newArrivalCount,
       newArrivalColorCount,
@@ -2110,6 +2183,8 @@
       factoryTotalOrdered,
       factorySavedWork,
       factoryRemainQty: Math.max(0, factoryTotalOrdered - factorySavedWork),
+      inventoryTotalStock,
+      inventoryLeftover,
       activityCount: getActivityLog().length,
     };
   }

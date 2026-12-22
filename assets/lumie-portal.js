@@ -6,13 +6,12 @@
   if (!B) return;
 
   const MODULE_PATHS = {
-    "new-arrivals": "modules/new-arrivals/index.html?v=20261222a",
+    "new-arrivals": "modules/new-arrivals/index.html?v=20261222b",
     order: "modules/order/index.html?v=20261220b",
     "store-ledger": "modules/store-ledger/index.html?v=20261219a",
     partnership: "modules/partnership/index.html?v=20261219a",
-    factory: "modules/factory/index.html?v=20261222a",
-    strategy: "modules/strategy/index.html",
-    checklist: "modules/checklist/index.html?v=20261210c",
+    factory: "modules/factory/index.html?v=20261222b",
+    inventory: "modules/inventory/index.html?v=20261222b",
   };
 
   const MODULE_TITLES = {
@@ -21,8 +20,7 @@
     "store-ledger": "3. 매장별 입출금",
     partnership: "4. 자금관리",
     factory: "5. 공장 발주 대시보드",
-    strategy: "6. 사업전략 보고서",
-    checklist: "7. 수출 체크리스트",
+    inventory: "6. 재고 관리",
   };
 
   const BACKUP_OWNER = "신인수";
@@ -142,7 +140,7 @@
     if (tagline) {
       tagline.textContent = isFactoryOnly
         ? "공장 전용(열람 전용) 모드 · 5번 공장 발주 대시보드의 디자인별 공장 작업내역만 확인할 수 있습니다."
-        : "신상 · 발주 · 매장 입출금 · 자금관리 · 공장 발주 · 사업전략 · 수출 체크리스트를 하나로";
+        : "신상 · 발주 · 매장 입출금 · 자금관리 · 공장 발주 · 재고 관리를 하나로";
     }
 
     const factoryDesc = $("desc-factory");
@@ -176,6 +174,10 @@
       $("stat-fund").textContent = `잔여 유보금 ${B.formatMoney(s.remainingReserve)}`;
       $("homeActivityCount").textContent = String(s.activityCount);
       $("stat-factory").textContent = `디자인 ${s.factoryDesignCount}개 · 미작업 ${s.factoryRemainQty.toLocaleString("ko-KR")}장`;
+      const invEl = $("stat-inventory");
+      if (invEl) {
+        invEl.textContent = `현재 재고 ${Number(s.inventoryTotalStock || 0).toLocaleString("ko-KR")}장 · 남는수량 +${Number(s.inventoryLeftover || 0).toLocaleString("ko-KR")}장`;
+      }
     } else {
       $("stat-factory").textContent = `디자인 ${s.factoryDesignCount}개 · 작업지시 ${s.factorySavedWork.toLocaleString("ko-KR")}장`;
     }
@@ -1276,6 +1278,7 @@
         msg.type === "lumie:store-ledger-updated" ||
         msg.type === "lumie:partnership-updated" ||
         msg.type === "lumie:factory-updated" ||
+        msg.type === "lumie:inventory-updated" ||
         msg.type === "lumie:activity-updated" ||
         msg.type === "lumie:author-changed" ||
         msg.type === "lumie:order-updated"

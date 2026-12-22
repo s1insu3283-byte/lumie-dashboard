@@ -1045,6 +1045,9 @@
                 <span class="page-tag">총 ${formatNumber(target.totalQty)}장 · ${target.itemCount}건</span>
               </div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;" class="no-print">
+                <button type="button" class="btn btn-xs btn-soft" data-preview-specific-date="${escapeHtml(target.date)}" style="border-color:#c2410c;color:#9a3412;font-weight:800;">
+                  👁️ 미리보기
+                </button>
                 <button type="button" class="btn btn-xs btn-primary" data-print-specific-date="${escapeHtml(target.date)}">
                   🖨️ 이 날짜 발주서 프린트
                 </button>
@@ -1299,6 +1302,40 @@
     );
   }
 
+  function getDesignMainPhoto(design) {
+    const na = findNewArrivalForDesign(design);
+    if (!na) return null;
+    const colors = Array.isArray(na.colors) ? na.colors : [];
+    const models = Array.isArray(na.modelImages) ? na.modelImages : [];
+    const ref = na.mainPhotoRef;
+    const norm = (s) => String(s || "").trim().toLowerCase();
+
+    if (ref && ref.type === "color") {
+      const c = colors.find((x) => norm(x?.name) === norm(ref.colorName));
+      const img = c?.photos?.[ref.slot];
+      if (img && img.dataUrl) {
+        return { dataUrl: img.dataUrl, label: `${c.name} 메인` };
+      }
+    } else if (ref && ref.type === "model") {
+      const m = models[Number(ref.index)];
+      if (m && m.dataUrl) {
+        return { dataUrl: m.dataUrl, label: "모델 메인" };
+      }
+    }
+    for (const c of colors) {
+      const p = (c && c.photos) || {};
+      for (const slot of ["front", "back", "side"]) {
+        if (p[slot] && p[slot].dataUrl) {
+          return { dataUrl: p[slot].dataUrl, label: `${c.name} 대표` };
+        }
+      }
+    }
+    if (models[0] && models[0].dataUrl) {
+      return { dataUrl: models[0].dataUrl, label: "모델 대표" };
+    }
+    return null;
+  }
+
   function getDesignLabelSpec(design) {
     const na = findNewArrivalForDesign(design);
     const lp = (na && na.labelPhotos && typeof na.labelPhotos === "object") ? na.labelPhotos : {};
@@ -1306,8 +1343,9 @@
     const care = Array.isArray(lp.care) ? lp.care.filter((x) => x && x.dataUrl) : [];
     const point = Array.isArray(lp.point) ? lp.point.filter((x) => x && x.dataUrl) : [];
     const note = String((na && na.labelNote) || "").trim();
+    const fabric = String((na && na.fabric) || "").trim();
     const totalCount = main.length + care.length + point.length;
-    return { main, care, point, note, totalCount, hasAny: totalCount > 0 || Boolean(note) };
+    return { main, care, point, note, fabric, totalCount, hasAny: totalCount > 0 || Boolean(note) };
   }
 
   function buildFactoryLabelSpecCardHtml(design) {
@@ -1378,7 +1416,8 @@
     const blocks = (designs || [])
       .map((d) => {
         const spec = getDesignLabelSpec(d);
-        if (!spec.hasAny) return "";
+        const mainPhoto = getDesignMainPhoto(d);
+        if (!spec.hasAny && !mainPhoto) return "";
         const groups = [
           { title: "메인 라벨 (목 속쪽)", items: spec.main },
           { title: "품질 라벨 (안쪽)", items: spec.care },
@@ -1386,31 +1425,45 @@
         ];
         return `
           <div class="ps-label-wrap">
-            <div class="ps-label-design-head">🏷️ ${escapeHtml(d.name)}${d.code ? ` (${escapeHtml(d.code)})` : ""} — 부착 라벨 · 패치 확인</div>
-            ${spec.note ? `<div class="ps-label-memo">메모: ${escapeHtml(spec.note)}</div>` : ""}
-            <div class="ps-label-grid">
-              ${groups
-                .map(
-                  (g) => `
-                <div class="ps-label-col">
-                  <div class="ps-label-col-title">${g.title} (${g.items.length})</div>
-                  <div class="ps-label-imgs">
-                    ${
-                      g.items.length === 0
-                        ? `<span style="font-size:10.5px;color:#94a3b8;">없음</span>`
-                        : g.items.map((img) => `<img src="${img.dataUrl}" alt="${escapeHtml(g.title)}" />`).join("")
-                    }
-                  </div>
-                </div>`
-                )
-                .join("")}
+            <div class="ps-label-design-head">
+              👕 ${escapeHtml(d.name)}${d.code ? ` (${escapeHtml(d.code)})` : ""}${spec.fabric ? ` · ${escapeHtml(spec.fabric)}` : ""} — 메인 사진 &amp; 부착 라벨 · 패치 확인
+            </div>
+            <div class="ps-visual-body">
+              <div class="ps-main-photo-box">
+                ${
+                  mainPhoto
+                    ? `<img src="${mainPhoto.dataUrl}" alt="${escapeHtml(d.name)} 메인 사진" />
+                       <div class="ps-main-photo-cap">★ ${escapeHtml(mainPhoto.label)}</div>`
+                    : `<div class="ps-main-photo-empty">메인 사진<br/>미등록</div>`
+                }
+              </div>
+              <div class="ps-visual-right">
+                ${spec.note ? `<div class="ps-label-memo">📌 라벨 / 봉제 메모: ${escapeHtml(spec.note)}</div>` : ""}
+                <div class="ps-label-grid">
+                  ${groups
+                    .map(
+                      (g) => `
+                    <div class="ps-label-col">
+                      <div class="ps-label-col-title">${g.title} (${g.items.length})</div>
+                      <div class="ps-label-imgs">
+                        ${
+                          g.items.length === 0
+                            ? `<span style="font-size:10.5px;color:#94a3b8;">없음</span>`
+                            : g.items.map((img) => `<img src="${img.dataUrl}" alt="${escapeHtml(g.title)}" />`).join("")
+                        }
+                      </div>
+                    </div>`
+                    )
+                    .join("")}
+                </div>
+              </div>
             </div>
           </div>`;
       })
       .filter(Boolean);
 
     if (blocks.length === 0) return "";
-    return `<div class="ps-section-title">부착 라벨 · 패치 확인 (1번 신상 연동)</div>${blocks.join("")}`;
+    return `<div class="ps-section-title">디자인 메인 사진 · 부착 라벨 · 패치 확인 (1번 신상 자동연동)</div>${blocks.join("")}`;
   }
 
   function openFactoryLightbox(src, title, sub) {
@@ -2693,19 +2746,26 @@
             rows.length === 0
               ? `<tr><td colspan="7" class="ctr" style="padding:24px;">해당 날짜에 저장된 작업 지시 내역이 없습니다.</td></tr>`
               : rows
-                  .map(
-                    (r, i) => `
+                  .map((r, i) => {
+                    const dObj = getDesign(r.designId);
+                    const rowMainPhoto = dObj ? getDesignMainPhoto(dObj) : null;
+                    return `
                 <tr>
                   <td class="ctr">${i + 1}</td>
                   <td>${escapeHtml(r.designCode || "-")}</td>
-                  <td><strong>${escapeHtml(r.designName)}</strong></td>
+                  <td>
+                    <div class="ps-row-design-cell">
+                      ${rowMainPhoto ? `<img class="ps-row-thumb" src="${rowMainPhoto.dataUrl}" alt="${escapeHtml(r.designName)}" />` : ""}
+                      <strong>${escapeHtml(r.designName)}</strong>
+                    </div>
+                  </td>
                   <td><strong>${escapeHtml(r.color)}</strong></td>
                   <td class="num"><strong>${formatNumber(r.quantity)}장</strong></td>
                   <td>${escapeHtml(r.memos.join(", ") || "-")}</td>
                   <td class="ctr">☐</td>
                 </tr>
-              `
-                  )
+              `;
+                  })
                   .join("")
           }
         </tbody>
@@ -2766,6 +2826,8 @@
           <div class="ps-summary-val ps-check-red">${formatNumber(totalRemain)} 장</div>
         </div>
       </div>
+
+      ${buildPrintLabelSectionHtml([design])}
 
       <div class="ps-section-title">1. 색상별 총수량 및 작업 지시 요약</div>
       <table class="ps-table">
@@ -2842,9 +2904,54 @@
             .join("")}
         </tbody>
       </table>
-
-      ${buildPrintLabelSectionHtml([design])}
     `;
+  }
+
+  function openPrintPreviewWithHtml(sheetHtml, titleText, subText) {
+    const sheet = $("printSheet");
+    const paper = $("printPreviewPaper");
+    const titleEl = $("printPreviewTitle");
+    const subEl = $("printPreviewSub");
+    if (sheet) sheet.innerHTML = sheetHtml;
+    if (paper) paper.innerHTML = sheetHtml;
+    if (titleEl) titleEl.textContent = titleText || "👁️ 공장 작업지시서 미리보기";
+    if (subEl) subEl.textContent = subText || "메인 사진과 부착 라벨·패치 사진을 확인한 뒤 바로 프린트할 수 있습니다.";
+    closeModal("printModal");
+    openModal("printPreviewModal");
+  }
+
+  function previewDailyOrderSheet(dateStr) {
+    const logs = state.dailyWorkLogs.filter((l) => l.date === dateStr);
+    if (logs.length === 0) {
+      showToast(`${dateStr}에 저장된 공장 작업 내역이 없습니다.`);
+      return;
+    }
+    const html = buildDailyPrintSheetHtml(dateStr);
+    openPrintPreviewWithHtml(
+      html,
+      `👁️ 일별 공장 작업 지시서 미리보기 (${dateStr})`,
+      "디자인 메인 사진과 부착 라벨·패치 사진을 확인한 뒤 [이대로 프린트]를 눌러 주세요."
+    );
+  }
+
+  function previewCurrentDesignSheet() {
+    const designId = ui.selectedDesignId || state.designs[0]?.id;
+    const design = designId ? getDesign(designId) : null;
+    if (!design) {
+      showToast("미리보기할 디자인이 없습니다.");
+      return;
+    }
+    const html = buildDesignPrintSheetHtml(design.id);
+    openPrintPreviewWithHtml(
+      html,
+      `👁️ 디자인 공장 발주서 미리보기 (${design.name})`,
+      "디자인 메인 사진·부착 라벨·색상별/매장별 발주 내역을 확인한 뒤 바로 인쇄할 수 있습니다."
+    );
+  }
+
+  function executeCurrentPreviewPrint() {
+    closeModal("printPreviewModal");
+    setTimeout(() => window.print(), 90);
   }
 
   function printDailyOrderSheet(dateStr) {
@@ -3278,6 +3385,11 @@
       updatePrintDatePreview(e.target.value);
     });
 
+    $("previewDailyPrintBtn")?.addEventListener("click", () => {
+      const dt = $("printDateSelect")?.value || getTodayLocal();
+      previewDailyOrderSheet(dt);
+    });
+
     $("executeDailyPrintBtn")?.addEventListener("click", () => {
       const dt = $("printDateSelect")?.value || getTodayLocal();
       printDailyOrderSheet(dt);
@@ -3288,9 +3400,16 @@
       copyDailyOrderText(dt);
     });
 
+    $("previewDesignPrintBtn")?.addEventListener("click", () => {
+      previewCurrentDesignSheet();
+    });
+
     $("executeDesignPrintBtn")?.addEventListener("click", () => {
       printCurrentDesignSheet();
     });
+
+    $("executePreviewPrintBtn")?.addEventListener("click", executeCurrentPreviewPrint);
+    $("executePreviewPrintBtnBottom")?.addEventListener("click", executeCurrentPreviewPrint);
 
     // 백업 파일 선택
     $("importFile")?.addEventListener("change", (e) => {
@@ -3611,6 +3730,12 @@
       const delDailyBtn = e.target.closest("[data-delete-daily-work]");
       if (delDailyBtn) {
         requestDeleteDailyWork(delDailyBtn.dataset.deleteDailyWork);
+        return;
+      }
+
+      const previewSpecificBtn = e.target.closest("[data-preview-specific-date]");
+      if (previewSpecificBtn) {
+        previewDailyOrderSheet(previewSpecificBtn.dataset.previewSpecificDate);
         return;
       }
 

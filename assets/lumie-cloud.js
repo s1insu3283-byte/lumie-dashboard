@@ -26,6 +26,7 @@
     "shin_kim_store_ledger_v2",
     "partnership_ledger_v1",
     "lumie_factory_order_dashboard_v1",
+    "lumie_inventory_dashboard_v1",
     "china_sourcing_matrix_v2",
     "china_sourcing_vendors_v1",
     "china_sourcing_fx_v1",
@@ -352,6 +353,7 @@
       b.broadcast({ type: "lumie:store-ledger-updated", reason });
       b.broadcast({ type: "lumie:partnership-updated", reason });
       b.broadcast({ type: "lumie:factory-updated", reason });
+      b.broadcast({ type: "lumie:inventory-updated", reason });
     }
     return true;
   }
@@ -1188,6 +1190,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.lumie_backups TO anon, auth
         msg.type === "lumie:store-ledger-updated" ||
         msg.type === "lumie:partnership-updated" ||
         msg.type === "lumie:factory-updated" ||
+        msg.type === "lumie:inventory-updated" ||
         msg.type === "lumie:pins-updated" ||
         msg.type === "lumie:order-updated" ||
         msg.type === "lumie:checklist-updated"

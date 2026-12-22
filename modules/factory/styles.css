@@ -2463,6 +2463,131 @@ button, input, select {
 /* =========================================================
    ★ 정식 A4 공장 발주서 인쇄 전용 스타일
    ========================================================= */
+/* 공용 A4 작업지시서 스타일 (화면 미리보기 & 실제 프린트 100% 동일 적용) */
+.ps-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  border-bottom: 2.5px solid #111827;
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+}
+
+.ps-title {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: #111827;
+}
+
+.ps-sub {
+  font-size: 12px;
+  color: #4b5563;
+  margin-top: 3px;
+}
+
+.ps-meta {
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #111827;
+}
+
+.ps-summary-box {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ps-summary-item {
+  flex: 1;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 8px 12px;
+  background: #f8fafc;
+}
+
+.ps-summary-label {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.ps-summary-val {
+  font-size: 18px;
+  font-weight: 900;
+  margin-top: 2px;
+  color: #111827;
+}
+
+.ps-section-title {
+  font-size: 14px;
+  font-weight: 800;
+  margin: 16px 0 8px;
+  padding-left: 8px;
+  border-left: 4px solid #111827;
+  color: #111827;
+}
+
+.ps-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin-bottom: 14px;
+  color: #111827;
+}
+
+.ps-table th,
+.ps-table td {
+  border: 1px solid #94a3b8;
+  padding: 7px 9px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ps-table th {
+  background: #f1f5f9 !important;
+  font-weight: 800;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ps-table td.num,
+.ps-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ps-table td.ctr,
+.ps-table th.ctr {
+  text-align: center;
+}
+
+.ps-table tfoot td {
+  background: #f8fafc !important;
+  font-weight: 900;
+  border-top: 2px solid #111827;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ps-check-red {
+  color: #dc2626 !important;
+  font-weight: 900;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ps-sign-row {
+  margin-top: 26px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #374151;
+  border-top: 1px dashed #94a3b8;
+  padding-top: 12px;
+}
+
 @media print {
   @page {
     size: A4 portrait;
@@ -2494,124 +2619,6 @@ button, input, select {
     color: #111827 !important;
     background: #ffffff !important;
     font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", sans-serif;
-  }
-
-  .ps-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    border-bottom: 2.5px solid #111827;
-    padding-bottom: 10px;
-    margin-bottom: 16px;
-  }
-
-  .ps-title {
-    font-size: 22px;
-    font-weight: 900;
-    letter-spacing: -0.02em;
-  }
-
-  .ps-sub {
-    font-size: 12px;
-    color: #4b5563;
-    margin-top: 3px;
-  }
-
-  .ps-meta {
-    text-align: right;
-    font-size: 12px;
-    line-height: 1.6;
-  }
-
-  .ps-summary-box {
-    display: flex;
-    gap: 12px;
-    margin-bottom: 16px;
-  }
-
-  .ps-summary-item {
-    flex: 1;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 6px;
-    padding: 8px 12px;
-    background: #f8fafc;
-  }
-
-  .ps-summary-label {
-    font-size: 11px;
-    color: #64748b;
-    font-weight: 700;
-  }
-
-  .ps-summary-val {
-    font-size: 18px;
-    font-weight: 900;
-    margin-top: 2px;
-  }
-
-  .ps-section-title {
-    font-size: 14px;
-    font-weight: 800;
-    margin: 16px 0 8px;
-    padding-left: 8px;
-    border-left: 4px solid #111827;
-  }
-
-  .ps-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 12.5px;
-    margin-bottom: 14px;
-  }
-
-  .ps-table th,
-  .ps-table td {
-    border: 1px solid #94a3b8;
-    padding: 7px 9px;
-    text-align: left;
-  }
-
-  .ps-table th {
-    background: #f1f5f9 !important;
-    font-weight: 800;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  .ps-table td.num,
-  .ps-table th.num {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .ps-table td.ctr,
-  .ps-table th.ctr {
-    text-align: center;
-  }
-
-  .ps-table tfoot td {
-    background: #f8fafc !important;
-    font-weight: 900;
-    border-top: 2px solid #111827;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  .ps-check-red {
-    color: #dc2626 !important;
-    font-weight: 900;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-
-  .ps-sign-row {
-    margin-top: 26px;
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    color: #374151;
-    border-top: 1px dashed #94a3b8;
-    padding-top: 12px;
   }
 }
 

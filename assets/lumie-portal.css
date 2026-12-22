@@ -235,8 +235,8 @@ button, input, select {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  /* 외곽 여백을 살짝 확대해 고양이 + LUMIE + 발주 대시보드를 시원하게 중앙 배치 */
-  transform: scale(1.13);
+  /* 린넨 단추달팽이 + lumi + 슬로건 정사각 마스터를 여백 균형 있게 정중앙 표시 */
+  transform: scale(1.0);
   display: block;
 }
 

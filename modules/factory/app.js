@@ -1255,6 +1255,174 @@
     };
   }
 
+  // =========================================================================
+  // 1번 신상 대시보드 부착 라벨 · 패치 사진 실시간 연동 (IndexedDB + localStorage)
+  // =========================================================================
+  let newArrivalsCache = [];
+
+  function readNewArrivalsSync() {
+    try {
+      const raw = localStorage.getItem("lumie_new_arrivals_v1");
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function refreshNewArrivalsMediaCache(rerenderAfter = false) {
+    newArrivalsCache = readNewArrivalsSync();
+    try {
+      const bridge = window.LumieBridge || (window.parent && window.parent.LumieBridge);
+      if (bridge && typeof bridge.loadNewArrivalsFull === "function") {
+        const full = await bridge.loadNewArrivalsFull();
+        if (Array.isArray(full)) {
+          newArrivalsCache = full;
+        }
+      }
+    } catch {}
+    if (rerenderAfter) renderAll();
+  }
+
+  function findNewArrivalForDesign(design) {
+    if (!design || !Array.isArray(newArrivalsCache) || newArrivalsCache.length === 0) return null;
+    const normName = String(design.name || "").trim().toLowerCase();
+    return (
+      newArrivalsCache.find(
+        (na) => na && (na.linkedGarmentId === design.id || na.id === design.id)
+      ) ||
+      newArrivalsCache.find(
+        (na) => na && String(na.name || "").trim().toLowerCase() === normName
+      ) ||
+      null
+    );
+  }
+
+  function getDesignLabelSpec(design) {
+    const na = findNewArrivalForDesign(design);
+    const lp = (na && na.labelPhotos && typeof na.labelPhotos === "object") ? na.labelPhotos : {};
+    const main = Array.isArray(lp.main) ? lp.main.filter((x) => x && x.dataUrl) : [];
+    const care = Array.isArray(lp.care) ? lp.care.filter((x) => x && x.dataUrl) : [];
+    const point = Array.isArray(lp.point) ? lp.point.filter((x) => x && x.dataUrl) : [];
+    const note = String((na && na.labelNote) || "").trim();
+    const totalCount = main.length + care.length + point.length;
+    return { main, care, point, note, totalCount, hasAny: totalCount > 0 || Boolean(note) };
+  }
+
+  function buildFactoryLabelSpecCardHtml(design) {
+    if (!design) return "";
+    const spec = getDesignLabelSpec(design);
+    if (!spec.hasAny) return "";
+
+    const groups = [
+      { key: "main", title: "메인 라벨", sub: "목 속쪽", items: spec.main },
+      { key: "care", title: "품질 라벨", sub: "안쪽 케어라벨", items: spec.care },
+      { key: "point", title: "포인트 라벨 · 패치", sub: `${spec.point.length}장`, items: spec.point },
+    ];
+
+    return `
+      <section class="card factory-label-card" aria-label="부착 라벨 및 패치 확인">
+        <div class="card-header">
+          <div class="card-header-left">
+            <span class="card-step-badge" style="background:#9a3412;">🏷️ 라벨 · 패치 확인</span>
+            <span class="card-title">${escapeHtml(design.name)} 부착 라벨 · 패치 가이드</span>
+          </div>
+          <span class="sort-label">총 ${spec.totalCount}장 · 사진 클릭 시 확대</span>
+        </div>
+        ${
+          spec.note
+            ? `<div class="factory-label-note-bar">📌 라벨 / 봉제 메모: ${escapeHtml(spec.note)}</div>`
+            : ""
+        }
+        <div class="factory-label-grid">
+          ${groups
+            .map(
+              (g) => `
+            <div class="factory-label-group">
+              <div class="factory-label-group-head">
+                <span class="factory-label-group-title">${g.title} (${g.items.length})</span>
+                <span class="factory-label-group-sub">${g.sub}</span>
+              </div>
+              <div class="factory-label-thumbs">
+                ${
+                  g.items.length === 0
+                    ? `<span class="factory-label-empty-slot">등록된 사진 없음</span>`
+                    : g.items
+                        .map(
+                          (img, idx) => `
+                      <button
+                        type="button"
+                        class="factory-label-thumb-btn"
+                        data-zoom-label-src="${escapeHtml(img.dataUrl)}"
+                        data-zoom-label-title="${escapeHtml(`${design.name} · ${g.title} (${g.sub})`)}"
+                        data-zoom-label-sub="${escapeHtml(img.name || `${g.title} #${idx + 1}`)}"
+                        title="클릭하여 크게 보기"
+                      >
+                        <img src="${img.dataUrl}" alt="${escapeHtml(g.title)}" />
+                        <span class="factory-label-zoom-tag">확대</span>
+                      </button>`
+                        )
+                        .join("")
+                }
+              </div>
+            </div>`
+            )
+            .join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  function buildPrintLabelSectionHtml(designs) {
+    const blocks = (designs || [])
+      .map((d) => {
+        const spec = getDesignLabelSpec(d);
+        if (!spec.hasAny) return "";
+        const groups = [
+          { title: "메인 라벨 (목 속쪽)", items: spec.main },
+          { title: "품질 라벨 (안쪽)", items: spec.care },
+          { title: "포인트 라벨 · 패치", items: spec.point },
+        ];
+        return `
+          <div class="ps-label-wrap">
+            <div class="ps-label-design-head">🏷️ ${escapeHtml(d.name)}${d.code ? ` (${escapeHtml(d.code)})` : ""} — 부착 라벨 · 패치 확인</div>
+            ${spec.note ? `<div class="ps-label-memo">메모: ${escapeHtml(spec.note)}</div>` : ""}
+            <div class="ps-label-grid">
+              ${groups
+                .map(
+                  (g) => `
+                <div class="ps-label-col">
+                  <div class="ps-label-col-title">${g.title} (${g.items.length})</div>
+                  <div class="ps-label-imgs">
+                    ${
+                      g.items.length === 0
+                        ? `<span style="font-size:10.5px;color:#94a3b8;">없음</span>`
+                        : g.items.map((img) => `<img src="${img.dataUrl}" alt="${escapeHtml(g.title)}" />`).join("")
+                    }
+                  </div>
+                </div>`
+                )
+                .join("")}
+            </div>
+          </div>`;
+      })
+      .filter(Boolean);
+
+    if (blocks.length === 0) return "";
+    return `<div class="ps-section-title">부착 라벨 · 패치 확인 (1번 신상 연동)</div>${blocks.join("")}`;
+  }
+
+  function openFactoryLightbox(src, title, sub) {
+    const imgEl = $("factoryLightboxImg");
+    const titleEl = $("factoryLightboxTitle");
+    const subEl = $("factoryLightboxSub");
+    if (imgEl) imgEl.src = src || "";
+    if (titleEl) titleEl.textContent = title || "라벨 · 패치 사진 확인";
+    if (subEl) subEl.textContent = sub || "";
+    openModal("factoryLightboxModal");
+  }
+
   function renderDesignView(calc) {
     const main = $("mainContent");
     if (!main) return;
@@ -1458,6 +1626,9 @@
           <div class="kpi-sub">먼저 주문한 매장부터 자동 체크</div>
         </div>
       </div>
+
+      <!-- ★ 1번 신상 연동: 부착 라벨 · 패치 확인 (메인/품질/포인트 라벨 사진) -->
+      ${buildFactoryLabelSpecCardHtml(design)}
 
       <!-- ★ 중간 부분: 선택 디자인의 매장별 발주 내역 + 선착순 자동 빨간 체크 -->
       <section class="card">
@@ -2124,6 +2295,8 @@
         </div>
       </div>
 
+      ${buildFactoryLabelSpecCardHtml(design)}
+
       <section class="card" style="margin-bottom:18px;">
         <div class="card-header">
           <div class="card-header-left">
@@ -2454,6 +2627,7 @@
       const k = `${l.designId}::${l.color}`;
       const d = getDesign(l.designId);
       const prev = mergedMap.get(k) || {
+        designId: l.designId,
         designName: d ? d.name : "삭제된 디자인",
         designCode: d ? d.code || "" : "",
         color: l.color,
@@ -2470,6 +2644,8 @@
     const rows = Array.from(mergedMap.values());
     const totalQty = rows.reduce((s, r) => s + r.quantity, 0);
     const designCount = new Set(rows.map((r) => r.designName)).size;
+    const uniqueDesignIds = Array.from(new Set(rows.map((r) => r.designId).filter(Boolean)));
+    const uniqueDesigns = uniqueDesignIds.map((id) => getDesign(id)).filter(Boolean);
 
     return `
       <div class="ps-header">
@@ -2541,6 +2717,8 @@
           </tr>
         </tfoot>
       </table>
+
+      ${buildPrintLabelSectionHtml(uniqueDesigns)}
 
       <div class="ps-sign-row">
         <div>발주처: <strong>LUMIE</strong> (신인수 · 김문철 · 김은순)</div>
@@ -2664,6 +2842,8 @@
             .join("")}
         </tbody>
       </table>
+
+      ${buildPrintLabelSectionHtml([design])}
     `;
   }
 
@@ -3349,11 +3529,24 @@
     // 전역 클릭 위임
     // =========================================================================
     document.addEventListener("click", async (e) => {
-      // ★ 공장 열람전용 모드에서는 오직 상단 디자인 선택 및 모달 닫기만 허용 (모든 수정/삭제/매장조회 차단)
+      // ★ 공장 열람전용 모드에서는 오직 상단 디자인 선택, 라벨 사진 확대 보기, 모달 닫기만 허용 (모든 수정/삭제/매장조회 차단)
       if (isFactoryViewerMode()) {
+        const zoomBtnV = e.target.closest("[data-zoom-label-src]");
+        if (zoomBtnV) {
+          openFactoryLightbox(
+            zoomBtnV.dataset.zoomLabelSrc,
+            zoomBtnV.dataset.zoomLabelTitle,
+            zoomBtnV.dataset.zoomLabelSub
+          );
+          return;
+        }
         const closeBtnV = e.target.closest("[data-close-modal]");
         if (closeBtnV) {
           closeModal(closeBtnV.dataset.closeModal);
+          return;
+        }
+        if (e.target.classList.contains("modal-backdrop")) {
+          e.target.classList.remove("open");
           return;
         }
         const selectDesignBtnV = e.target.closest("[data-select-design]");
@@ -3363,6 +3556,17 @@
           renderAll();
           return;
         }
+        return;
+      }
+
+      // 라벨 · 패치 사진 확대 보기
+      const zoomBtn = e.target.closest("[data-zoom-label-src]");
+      if (zoomBtn) {
+        openFactoryLightbox(
+          zoomBtn.dataset.zoomLabelSrc,
+          zoomBtn.dataset.zoomLabelTitle,
+          zoomBtn.dataset.zoomLabelSub
+        );
         return;
       }
 
@@ -3680,7 +3884,9 @@
       if (pill) pill.textContent = "통합 인증됨";
     }
     bindEvents();
+    newArrivalsCache = readNewArrivalsSync();
     reloadFactoryFromStorageAndRender();
+    refreshNewArrivalsMediaCache(true);
 
     window.addEventListener("message", (e) => {
       const msg = e.data;
@@ -3689,8 +3895,13 @@
         // 다른 작업자 전환(특히 관리자 ↔ 공장 열람전용) 시 열려있는 모달 안전하게 닫고 즉시 재렌더
         document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open"));
         reloadFactoryFromStorageAndRender();
+        refreshNewArrivalsMediaCache(true);
+      } else if (msg.type === "lumie:new-arrivals-updated" || msg.type === "lumie:cloud-pulled") {
+        reloadFactoryFromStorageAndRender();
+        refreshNewArrivalsMediaCache(true);
       } else if (msg.type === "lumie:factory-updated") {
         reloadFactoryFromStorageAndRender();
+        refreshNewArrivalsMediaCache(true);
         if (!isFactoryViewerMode()) {
           if (msg.reason === "orders-synced") {
             showToast(`2번 발주에서 ${msg.storeName || "매장"} ${msg.syncedCount || 0}건 (${formatNumber(msg.totalQty || 0)}장)이 자동 반영되었습니다.`);
@@ -3714,6 +3925,8 @@
     window.addEventListener("storage", (e) => {
       if (e.key === STORAGE_KEY) {
         reloadFactoryFromStorageAndRender();
+      } else if (e.key === "lumie_new_arrivals_v1" || e.key === "lumie_new_arrivals_saved_at_v1") {
+        refreshNewArrivalsMediaCache(true);
       }
     });
   }

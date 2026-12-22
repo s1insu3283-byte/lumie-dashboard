@@ -6,7 +6,7 @@
   <title>LUMIE 공장 발주 대시보드</title>
   <link rel="icon" href="assets/lumie-logo.jpg" />
   <link rel="apple-touch-icon" href="assets/lumie-logo.jpg" />
-  <link rel="stylesheet" href="styles.css?v=20261207" />
+  <link rel="stylesheet" href="styles.css?v=20261222a" />
 </head>
 <body>
   <!-- 모바일 사이드바 오버레이 -->
@@ -401,10 +401,29 @@
     </div>
   </div>
 
+  <!-- 7. 라벨 · 패치 사진 크게 보기 라이트박스 (관리자 + 공장 열람전용 공용) -->
+  <div id="factoryLightboxModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="factoryLightboxTitle">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <div style="min-width:0;">
+          <h3 id="factoryLightboxTitle" style="font-size:15px;">라벨 · 패치 사진 확인</h3>
+          <div id="factoryLightboxSub" style="font-size:12px;color:var(--text-muted);margin-top:2px;"></div>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal="factoryLightboxModal" aria-label="닫기">✕</button>
+      </div>
+      <div class="factory-lightbox-body">
+        <img id="factoryLightboxImg" class="factory-lightbox-img" src="" alt="라벨 사진 확대" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" data-close-modal="factoryLightboxModal">닫기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 토스트 알림 -->
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="../../assets/lumie-bridge.js?v=20261207"></script>
-  <script src="app.js?v=20261207"></script>
+  <script src="../../assets/lumie-bridge.js?v=20261222a"></script>
+  <script src="app.js?v=20261222a"></script>
 </body>
 </html>

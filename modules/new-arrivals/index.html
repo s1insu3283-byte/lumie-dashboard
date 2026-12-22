@@ -376,6 +376,65 @@
       border: 1px solid #f59e0b; flex-shrink: 0; background: #fff;
     }
 
+    /* 라벨 · 패치 사진 등록 (신상 등록/상세 공용 컴팩트 칸) */
+    .label-photo-panel {
+      border-radius: 11px; border: 1px solid var(--bd-strong); background: var(--bg-soft);
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+    }
+    .label-photo-panel-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .label-photo-panel-title {
+      font-size: 12px; font-weight: 800; color: var(--tx-main); display: flex; align-items: center; gap: 5px;
+    }
+    .label-photo-panel-sub {
+      font-size: 11px; color: var(--tx-muted); font-weight: 600;
+    }
+    .label-slot-list {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+    }
+    @media (max-width: 680px) {
+      .label-slot-list { grid-template-columns: 1fr; }
+    }
+    .label-slot-card {
+      border-radius: 9px; border: 1px solid var(--bd-base); background: var(--bg-card);
+      padding: 8px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .label-slot-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    }
+    .label-slot-name {
+      font-size: 11.5px; font-weight: 800; color: var(--tx-main); line-height: 1.25;
+    }
+    .label-slot-hint {
+      font-size: 10px; color: var(--tx-muted); font-weight: 600;
+    }
+    .label-add-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+      padding: 3px 7px; border-radius: 6px; border: 1px solid var(--bd-strong);
+      background: var(--bg-soft); color: var(--accent-rose); font-size: 11px; font-weight: 800;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: all 0.15s ease;
+    }
+    .label-add-btn:hover { background: #fdf0f4; border-color: var(--accent-rose); }
+    .label-thumb-list {
+      display: flex; flex-wrap: wrap; gap: 5px; min-height: 44px; align-items: center;
+    }
+    .label-thumb-empty {
+      font-size: 10.5px; color: var(--tx-muted); padding: 4px 2px;
+    }
+    .label-thumb-item {
+      position: relative; width: 48px; height: 48px; border-radius: 7px;
+      overflow: hidden; border: 1px solid var(--bd-strong); background: #fff; flex-shrink: 0;
+    }
+    .label-thumb-item img {
+      width: 100%; height: 100%; object-fit: cover; display: block; cursor: zoom-in;
+    }
+    .label-thumb-del {
+      position: absolute; top: 2px; right: 2px; width: 16px; height: 16px; border-radius: 50%;
+      border: none; background: rgba(0, 0, 0, 0.72); color: #fff; font-size: 9.5px;
+      line-height: 16px; text-align: center; cursor: pointer; padding: 0;
+    }
+
     /* 정밀 원가 계산기 (발주 대시보드에서 이식) */
     .cost-tbl-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--bd-base); background: var(--bg-card); }
     table.cost-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
@@ -626,6 +685,7 @@
             <label>라벨 / 디테일 메모</label>
             <input name="labelNote" class="input" placeholder="예: 목뒤 LUMIE 직조 라벨" />
           </div>
+          <div id="newLabelPhotoContainer" class="field col-span-2"></div>
           <div class="field">
             <label>기본 원가 프리셋 (등록 후 정밀 계산 가능)</label>
             <select name="preset" class="select">
@@ -690,7 +750,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <script src="../../assets/lumie-bridge.js?v=20261220b"></script>
+  <script src="../../assets/lumie-bridge.js?v=20261222a"></script>
   <script>
     (function () {
       "use strict";
@@ -888,6 +948,15 @@
         item.orderQty = Math.max(1, Number(item.orderQty || item.moq || 100));
         if (!Array.isArray(item.modelImages)) item.modelImages = [];
         if (item.mainPhotoRef === undefined) item.mainPhotoRef = null;
+        if (!item.labelPhotos || typeof item.labelPhotos !== "object") {
+          item.labelPhotos = { main: [], care: [], point: [] };
+        } else {
+          item.labelPhotos = {
+            main: Array.isArray(item.labelPhotos.main) ? item.labelPhotos.main.filter(x => x && x.dataUrl) : [],
+            care: Array.isArray(item.labelPhotos.care) ? item.labelPhotos.care.filter(x => x && x.dataUrl) : [],
+            point: Array.isArray(item.labelPhotos.point) ? item.labelPhotos.point.filter(x => x && x.dataUrl) : []
+          };
+        }
         if (!item.photoChecks || typeof item.photoChecks !== "object") {
           item.photoChecks = { hangerFrontBack: false, modelFront: false, modelSide: false, modelBack: false, detailLabel: false };
         }
@@ -1110,6 +1179,119 @@
         if (fn.includes("뒷") || fn.includes("뒤") || fn.includes("back")) return "back";
         if (fn.includes("옆") || fn.includes("side") || fn.includes("안쪽") || fn.includes("디테일") || fn.includes("라벨")) return "side";
         return "front";
+      }
+
+      const LABEL_PHOTO_SLOTS = [
+        { key: "main", title: "메인 라벨", sub: "목 속쪽", max: 4 },
+        { key: "care", title: "품질 라벨", sub: "안쪽 케어라벨", max: 4 },
+        { key: "point", title: "포인트 라벨 · 패치", sub: "여러 장 가능", max: 10 }
+      ];
+
+      function createEmptyLabelPhotos() {
+        return { main: [], care: [], point: [] };
+      }
+
+      let newFormLabelPhotos = createEmptyLabelPhotos();
+
+      function renderLabelPhotoEditor(container, labelPhotosObj, { designName = "신상", onChange = null } = {}) {
+        if (!container) return;
+        const lp = labelPhotosObj || createEmptyLabelPhotos();
+        if (!Array.isArray(lp.main)) lp.main = [];
+        if (!Array.isArray(lp.care)) lp.care = [];
+        if (!Array.isArray(lp.point)) lp.point = [];
+        const totalCnt = lp.main.length + lp.care.length + lp.point.length;
+
+        container.innerHTML = `
+          <div class="label-photo-panel">
+            <div class="label-photo-panel-head">
+              <div class="label-photo-panel-title">
+                <span>🏷️ 라벨 · 패치 사진 등록</span>
+                <span style="font-size:10.5px; padding:1px 6px; border-radius:999px; background:${totalCnt > 0 ? "#fdf0f4" : "var(--bg-warm)"}; color:${totalCnt > 0 ? "var(--accent-rose)" : "var(--tx-muted)"};">${totalCnt}장</span>
+              </div>
+              <span class="label-photo-panel-sub">등록한 사진은 5번 공장 발주 화면·작업지시서에 자동 표시됩니다</span>
+            </div>
+            <div class="label-slot-list">
+              ${LABEL_PHOTO_SLOTS.map(slot => {
+                const imgs = lp[slot.key] || [];
+                return `
+                  <div class="label-slot-card">
+                    <div class="label-slot-head">
+                      <div>
+                        <div class="label-slot-name">${slot.title} <span style="font-weight:700; color:var(--accent-rose);">(${imgs.length})</span></div>
+                        <div class="label-slot-hint">${slot.sub}</div>
+                      </div>
+                      <label class="label-add-btn" title="${slot.title} 사진 추가">
+                        + 사진추가
+                        <input type="file" accept="image/*" multiple class="lp-upload-input" data-lkey="${slot.key}" style="display:none;" />
+                      </label>
+                    </div>
+                    <div class="label-thumb-list">
+                      ${imgs.length === 0
+                        ? `<span class="label-thumb-empty">등록된 사진 없음</span>`
+                        : imgs.map((img, idx) => `
+                            <div class="label-thumb-item">
+                              <img src="${img.dataUrl}" alt="${escapeHtml(slot.title)}" class="lp-zoom-img"
+                                data-meta="${escapeHtml(designName)} · ${escapeHtml(slot.title)} (${escapeHtml(slot.sub)})"
+                                data-file="${escapeHtml(img.name || "")}" data-src="${img.dataUrl}" />
+                              <button type="button" class="label-thumb-del lp-del-btn" data-lkey="${slot.key}" data-idx="${idx}" title="사진 삭제">✕</button>
+                            </div>`).join("")}
+                    </div>
+                  </div>`;
+              }).join("")}
+            </div>
+          </div>`;
+
+        container.querySelectorAll(".lp-upload-input").forEach(inp => {
+          inp.addEventListener("change", e => {
+            const key = inp.dataset.lkey;
+            const slotMeta = LABEL_PHOTO_SLOTS.find(s => s.key === key);
+            const maxAllow = slotMeta ? slotMeta.max : 6;
+            const remain = Math.max(0, maxAllow - (lp[key] || []).length);
+            if (remain <= 0) {
+              showToast(`${slotMeta ? slotMeta.title : "라벨"} 사진은 최대 ${maxAllow}장까지 등록할 수 있습니다.`);
+              inp.value = "";
+              return;
+            }
+            const files = Array.from(e.target.files || []).slice(0, remain);
+            if (!files.length) return;
+            let done = 0;
+            files.forEach(file => {
+              resizeImageFile(file, async imgObj => {
+                lp[key].push(imgObj);
+                if (++done === files.length) {
+                  renderLabelPhotoEditor(container, lp, { designName, onChange });
+                  if (typeof onChange === "function") {
+                    await onChange(`🏷️ ${slotMeta ? slotMeta.title : "라벨"} 사진 ${files.length}장 등록 완료!`);
+                  }
+                }
+              });
+            });
+          });
+        });
+
+        container.querySelectorAll(".lp-del-btn").forEach(btn => {
+          btn.addEventListener("click", async e => {
+            e.stopPropagation();
+            const key = btn.dataset.lkey;
+            const idx = Number(btn.dataset.idx);
+            if (Array.isArray(lp[key])) {
+              lp[key].splice(idx, 1);
+            }
+            renderLabelPhotoEditor(container, lp, { designName, onChange });
+            if (typeof onChange === "function") {
+              await onChange("라벨 사진이 삭제되었습니다.");
+            }
+          });
+        });
+
+        container.querySelectorAll(".lp-zoom-img").forEach(img => {
+          img.addEventListener("click", () => {
+            document.getElementById("lbMeta").textContent = img.dataset.meta;
+            document.getElementById("lbFile").textContent = img.dataset.file;
+            document.getElementById("lbImg").src = img.dataset.src;
+            document.getElementById("lightboxModal").hidden = false;
+          });
+        });
       }
 
       function renderGarmentSvg(item, overrideHex) {
@@ -1670,6 +1852,7 @@
                 <label>라벨 · 봉제 · 디테일 특이사항</label>
                 <input id="fLabelNote" class="input" value="${escapeHtml(d.labelNote || "")}" />
               </div>
+              <div id="detailLabelPhotoContainer" class="field col-span-2"></div>
               <div class="field">
                 <label>생산 공장 / 거래처명</label>
                 <input id="fFactory" class="input" value="${escapeHtml(d.factoryName || d.clientName || "")}" />
@@ -1706,6 +1889,16 @@
           bind("fLabelNote", "labelNote");
           bind("fFactory", "factoryName");
           bind("fOrderQty", "orderQty", true);
+
+          if (!d.labelPhotos || typeof d.labelPhotos !== "object") {
+            d.labelPhotos = createEmptyLabelPhotos();
+          }
+          renderLabelPhotoEditor(document.getElementById("detailLabelPhotoContainer"), d.labelPhotos, {
+            designName: d.name || "신상",
+            onChange: async (msg) => {
+              await commitDraftMediaNow(msg);
+            }
+          });
 
         } else if (state.activeDetailTab === "media") {
           const photo = calcPhotoProgress(d);
@@ -2408,9 +2601,24 @@
 
         // 신규 신상 등록 모달
         const newModal = document.getElementById("newModal");
-        document.getElementById("openNewModalBtn").addEventListener("click", () => { newModal.hidden = false; });
-        document.getElementById("nCloseBtn").addEventListener("click", () => { newModal.hidden = true; });
-        document.getElementById("nCancelBtn").addEventListener("click", () => { newModal.hidden = true; });
+        const resetNewLabelPhotos = () => {
+          newFormLabelPhotos = createEmptyLabelPhotos();
+          renderLabelPhotoEditor(document.getElementById("newLabelPhotoContainer"), newFormLabelPhotos, {
+            designName: "신규 신상"
+          });
+        };
+        document.getElementById("openNewModalBtn").addEventListener("click", () => {
+          resetNewLabelPhotos();
+          newModal.hidden = false;
+        });
+        document.getElementById("nCloseBtn").addEventListener("click", () => {
+          resetNewLabelPhotos();
+          newModal.hidden = true;
+        });
+        document.getElementById("nCancelBtn").addEventListener("click", () => {
+          resetNewLabelPhotos();
+          newModal.hidden = true;
+        });
         document.getElementById("newForm").addEventListener("submit", async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
@@ -2464,6 +2672,11 @@
             costItems: presetRows.map((p, i) => ({ ...p, id: `ci_${newId}_${i}` })),
             photoChecks: { hangerFrontBack: false, modelFront: false, modelSide: false, modelBack: false, detailLabel: false },
             modelImages: [],
+            labelPhotos: {
+              main: [...(newFormLabelPhotos.main || [])],
+              care: [...(newFormLabelPhotos.care || [])],
+              point: [...(newFormLabelPhotos.point || [])]
+            },
             syncedToOrder: true,
             syncedAt: todayStr(),
             author: op,
@@ -2484,6 +2697,7 @@
           }
 
           e.target.reset();
+          resetNewLabelPhotos();
           initNewFormDates();
           newModal.hidden = true;
           state.year = year;

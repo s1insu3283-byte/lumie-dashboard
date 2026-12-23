@@ -30,6 +30,10 @@
   --c-factory-bg: #fff2e8;
   --c-inventory: #0f766e;
   --c-inventory-bg: #ecf9f7;
+  --c-strategy: #7c5c99;
+  --c-strategy-bg: #f5effa;
+  --c-checklist: #b6802b;
+  --c-checklist-bg: #fdf6e6;
 
   --shadow-sm: 0 2px 8px rgba(70, 51, 41, 0.06);
   --shadow-md: 0 10px 28px rgba(70, 51, 41, 0.09);
@@ -351,6 +355,8 @@ button, input, select {
 .card-fund      { --card-accent: var(--c-fund);      --card-soft: var(--c-fund-bg); }
 .card-factory   { --card-accent: var(--c-factory);   --card-soft: var(--c-factory-bg); }
 .card-inventory { --card-accent: var(--c-inventory); --card-soft: var(--c-inventory-bg); }
+.card-strategy  { --card-accent: var(--c-strategy);  --card-soft: var(--c-strategy-bg); }
+.card-checklist { --card-accent: var(--c-checklist); --card-soft: var(--c-checklist-bg); }
 
 .card-top {
   display: flex;

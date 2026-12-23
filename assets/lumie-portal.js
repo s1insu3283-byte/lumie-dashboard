@@ -12,6 +12,8 @@
     partnership: "modules/partnership/index.html?v=20261219a",
     factory: "modules/factory/index.html?v=20261222b",
     inventory: "modules/inventory/index.html?v=20261222b",
+    strategy: "modules/strategy/index.html",
+    checklist: "modules/checklist/index.html?v=20261210c",
   };
 
   const MODULE_TITLES = {
@@ -21,6 +23,8 @@
     partnership: "4. 자금관리",
     factory: "5. 공장 발주 대시보드",
     inventory: "6. 재고 관리",
+    strategy: "7. 사업전략 보고서",
+    checklist: "8. 수출 체크리스트",
   };
 
   const BACKUP_OWNER = "신인수";
@@ -140,7 +144,7 @@
     if (tagline) {
       tagline.textContent = isFactoryOnly
         ? "공장 전용(열람 전용) 모드 · 5번 공장 발주 대시보드의 디자인별 공장 작업내역만 확인할 수 있습니다."
-        : "신상 · 발주 · 매장 입출금 · 자금관리 · 공장 발주 · 재고 관리를 하나로";
+        : "신상 · 발주 · 매장 입출금 · 자금관리 · 공장 발주 · 재고 관리 · 사업전략 · 수출 체크리스트를 하나로";
     }
 
     const factoryDesc = $("desc-factory");

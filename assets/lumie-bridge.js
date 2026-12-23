@@ -45,8 +45,8 @@
     partnership: { num: 4, name: "자금관리", color: "#059669" },
     factory: { num: 5, name: "공장 발주 대시보드", color: "#C2410C" },
     inventory: { num: 6, name: "재고 관리 대시보드", color: "#0F766E" },
-    strategy: { num: 6, name: "사업전략 보고서 (이전)", color: "#7C3AED" },
-    checklist: { num: 7, name: "수출 체크리스트 (이전)", color: "#D97706" },
+    strategy: { num: 7, name: "사업전략 보고서", color: "#7C3AED" },
+    checklist: { num: 8, name: "수출 체크리스트", color: "#D97706" },
     portal: { num: 0, name: "통합 메인", color: "#6E5548" },
   };
 

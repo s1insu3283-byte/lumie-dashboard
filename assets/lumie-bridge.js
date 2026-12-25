@@ -1035,8 +1035,8 @@
   function guessCategoryFromName(name) {
     const n = String(name || "");
     if (/바지|팬츠|슬랙스|데님팬츠|배기/.test(n)) return "바지/하의";
-    if (/자켓|재킷|코트/.test(n)) return "자켓/데님";
-    if (/점퍼|잠바|패딩|조끼|윈드|후드/.test(n)) return "아우터/점퍼";
+    if (/조끼|베스트|vest/i.test(n)) return "조끼/상의";
+    if (/자켓|재킷|코트|점퍼|잠바|패딩|윈드|후드/.test(n)) return "아우터/점퍼";
     if (/원피스|세트/.test(n)) return "원피스/세트";
     return "블라우스/상의";
   }

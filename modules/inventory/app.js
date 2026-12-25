@@ -609,7 +609,7 @@
         key,
         name: String(na.name).trim(),
         styleCode: String(na.styleCode || "").trim(),
-        category: na.category || "블라우스/상의",
+        category: (na.category === "자켓/데님" ? "아우터/점퍼" : na.category) || "블라우스/상의",
         season: na.season || (na.year && na.month ? `${String(na.year).slice(2)}.${String(na.month).padStart(2, "0")}` : ""),
         year: na.year || null,
         month: na.month || null,

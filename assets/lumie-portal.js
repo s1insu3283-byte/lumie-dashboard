@@ -6,7 +6,7 @@
   if (!B) return;
 
   const MODULE_PATHS = {
-    "new-arrivals": "modules/new-arrivals/index.html?v=20261222b",
+    "new-arrivals": "modules/new-arrivals/index.html?v=20261225a",
     order: "modules/order/index.html?v=20261220b",
     "store-ledger": "modules/store-ledger/index.html?v=20261219a",
     partnership: "modules/partnership/index.html?v=20261219a",

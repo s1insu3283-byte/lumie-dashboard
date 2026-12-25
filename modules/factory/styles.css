@@ -1089,6 +1089,77 @@ button, input, select {
   box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
 }
 
+.design-tab-card.has-thumb {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-width: 224px;
+  max-width: 272px;
+  padding: 8px 11px;
+}
+
+.design-tab-thumb {
+  width: 46px;
+  height: 54px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.design-tab-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.design-tab-thumb.is-empty {
+  background: rgba(148, 163, 184, 0.14);
+  font-size: 20px;
+}
+
+.design-tab-card.active .design-tab-thumb {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.design-tab-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.design-header-thumb {
+  width: 40px;
+  height: 46px;
+  padding: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  cursor: zoom-in;
+  flex-shrink: 0;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.design-header-thumb:hover {
+  transform: scale(1.04);
+  border-color: #c2410c;
+}
+
+.design-header-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .design-tab-top {
   width: 100%;
   display: flex;

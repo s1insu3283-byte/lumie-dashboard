@@ -10,8 +10,8 @@
     order: "modules/order/index.html?v=20261220b",
     "store-ledger": "modules/store-ledger/index.html?v=20261219a",
     partnership: "modules/partnership/index.html?v=20261219a",
-    factory: "modules/factory/index.html?v=20261222b",
-    inventory: "modules/inventory/index.html?v=20261225b",
+    factory: "modules/factory/index.html?v=20261225c",
+    inventory: "modules/inventory/index.html?v=20261225c",
     strategy: "modules/strategy/index.html",
     checklist: "modules/checklist/index.html?v=20261210c",
   };

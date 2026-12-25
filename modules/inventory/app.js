@@ -1139,41 +1139,47 @@
         const stockPillCls =
           d.currentStock > 10 ? "has-stock" : d.currentStock > 0 ? "low-stock" : "zero-stock";
 
+        const cardThumbHtml = d.mainPhoto
+          ? `<div class="dt-thumb"><img src="${d.mainPhoto}" alt="${escapeHtml(d.name)}" /></div>`
+          : `<div class="dt-thumb is-empty"><span>${getDesignIcon(d.name)}</span></div>`;
+
         return `
           <div
-            class="design-tab-card ${isActive ? "active" : ""} ${isFlash ? "is-new-flash" : ""}"
+            class="design-tab-card has-thumb ${isActive ? "active" : ""} ${isFlash ? "is-new-flash" : ""}"
             role="tab"
             tabindex="0"
             aria-selected="${isActive}"
             data-select-design="${escapeHtml(d.key)}"
           >
-            <div class="dt-top">
-              <div class="dt-code-group">
-                <span class="dt-icon">${getDesignIcon(d.name)}</span>
-                <span class="dt-code mono">${escapeHtml(d.styleCode || "DESIGN")}</span>
+            ${cardThumbHtml}
+            <div class="dt-body">
+              <div class="dt-top">
+                <div class="dt-code-group">
+                  <span class="dt-code mono">${escapeHtml(d.styleCode || "DESIGN")}</span>
+                </div>
+                ${
+                  d.isRecentlySynced
+                    ? `<span class="new-sync-tag">✨ 신상 자동반영</span>`
+                    : d.fromNewArrival
+                    ? `<span class="pill pill-rose" style="font-size:10px;padding:1px 6px;">신상연동</span>`
+                    : ""
+                }
               </div>
-              ${
-                d.isRecentlySynced
-                  ? `<span class="new-sync-tag">✨ 신상 자동반영</span>`
-                  : d.fromNewArrival
-                  ? `<span class="pill pill-rose" style="font-size:10px;padding:1px 6px;">신상연동</span>`
-                  : ""
-              }
-            </div>
-            <div class="dt-name" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</div>
-            <div class="dt-meta-row">
-              <span>${d.colorCount}컬러 · 생산 ${d.productionCount}회</span>
-              <span class="mono">${d.latestProductionDate ? `📅 ${d.latestProductionDate.slice(5)}` : "미생산"}</span>
-            </div>
-            <div class="dt-bottom">
-              <span class="stock-pill tabular-nums ${stockPillCls}">재고 ${formatNumber(d.currentStock)}장</span>
-              ${
-                d.totalFactoryLeftover > 0
-                  ? `<span class="surplus-mini-tag tabular-nums">남는 +${formatNumber(d.totalFactoryLeftover)}</span>`
-                  : d.totalFactoryShortage > 0
-                  ? `<span style="font-size:11px;font-weight:800;color:var(--red);">생산부족 -${formatNumber(d.totalFactoryShortage)}</span>`
-                  : `<span style="font-size:11px;color:var(--tx-muted);">잔여 0</span>`
-              }
+              <div class="dt-name" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</div>
+              <div class="dt-meta-row">
+                <span>${d.colorCount}컬러 · 생산 ${d.productionCount}회</span>
+                <span class="mono">${d.latestProductionDate ? `📅 ${d.latestProductionDate.slice(5)}` : "미생산"}</span>
+              </div>
+              <div class="dt-bottom">
+                <span class="stock-pill tabular-nums ${stockPillCls}">재고 ${formatNumber(d.currentStock)}장</span>
+                ${
+                  d.totalFactoryLeftover > 0
+                    ? `<span class="surplus-mini-tag tabular-nums">남는 +${formatNumber(d.totalFactoryLeftover)}</span>`
+                    : d.totalFactoryShortage > 0
+                    ? `<span style="font-size:11px;font-weight:800;color:var(--red);">생산부족 -${formatNumber(d.totalFactoryShortage)}</span>`
+                    : `<span style="font-size:11px;color:var(--tx-muted);">잔여 0</span>`
+                }
+              </div>
             </div>
           </div>
         `;

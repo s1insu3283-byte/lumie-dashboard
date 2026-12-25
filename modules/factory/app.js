@@ -874,6 +874,10 @@
     container.innerHTML = filtered
       .map((design) => {
         const isActive = ui.view === "design" && ui.selectedDesignId === design.id;
+        const mainPhoto = getDesignMainPhoto(design);
+        const thumbHtml = mainPhoto
+          ? `<div class="design-tab-thumb"><img src="${mainPhoto.dataUrl}" alt="${escapeHtml(design.name)}" /></div>`
+          : `<div class="design-tab-thumb is-empty"><span>${getDesignIcon(design.name)}</span></div>`;
 
         if (viewerMode) {
           const designLogs = state.dailyWorkLogs.filter((l) => l.designId === design.id);
@@ -883,17 +887,19 @@
               role="tab"
               tabindex="0"
               aria-selected="${isActive}"
-              class="design-tab-card ${isActive ? "active" : ""}"
+              class="design-tab-card has-thumb ${isActive ? "active" : ""}"
               data-select-design="${escapeHtml(design.id)}"
             >
-              <div class="design-tab-top">
-                <span class="design-tab-icon">${getDesignIcon(design.name)}</span>
-                <span class="design-tab-code">${escapeHtml(design.code || "DESIGN")}</span>
-              </div>
-              <div class="design-tab-name" title="${escapeHtml(design.name)}">${escapeHtml(design.name)}</div>
-              <div class="design-tab-stats tabular-nums">
-                <span class="design-tab-total">공장 작업 ${formatNumber(savedWorkTotal)}장</span>
-                <span class="design-remain-badge done">${designLogs.length}건</span>
+              ${thumbHtml}
+              <div class="design-tab-body">
+                <div class="design-tab-top">
+                  <span class="design-tab-code">${escapeHtml(design.code || "DESIGN")}</span>
+                </div>
+                <div class="design-tab-name" title="${escapeHtml(design.name)}">${escapeHtml(design.name)}</div>
+                <div class="design-tab-stats tabular-nums">
+                  <span class="design-tab-total">공장 작업 ${formatNumber(savedWorkTotal)}장</span>
+                  <span class="design-remain-badge done">${designLogs.length}건</span>
+                </div>
               </div>
             </div>
           `;
@@ -927,17 +933,19 @@
             role="tab"
             tabindex="0"
             aria-selected="${isActive}"
-            class="design-tab-card ${isActive ? "active" : ""}"
+            class="design-tab-card has-thumb ${isActive ? "active" : ""}"
             data-select-design="${escapeHtml(design.id)}"
           >
-            <div class="design-tab-top">
-              <span class="design-tab-icon">${getDesignIcon(design.name)}</span>
-              <span class="design-tab-code">${escapeHtml(design.code || "DESIGN")}</span>
-            </div>
-            <div class="design-tab-name" title="${escapeHtml(design.name)}">${escapeHtml(design.name)}</div>
-            <div class="design-tab-stats tabular-nums">
-              <span class="design-tab-total">총 ${formatNumber(ds.totalOrdered)}장</span>
-              <span class="design-remain-badge ${badgeClass}">${badgeText}</span>
+            ${thumbHtml}
+            <div class="design-tab-body">
+              <div class="design-tab-top">
+                <span class="design-tab-code">${escapeHtml(design.code || "DESIGN")}</span>
+              </div>
+              <div class="design-tab-name" title="${escapeHtml(design.name)}">${escapeHtml(design.name)}</div>
+              <div class="design-tab-stats tabular-nums">
+                <span class="design-tab-total">총 ${formatNumber(ds.totalOrdered)}장</span>
+                <span class="design-remain-badge ${badgeClass}">${badgeText}</span>
+              </div>
             </div>
             <button
               type="button"
@@ -1640,7 +1648,12 @@
       <!-- 선택 디자인 타이틀 & 액션 -->
       <div class="section-header-bar">
         <div class="page-title-group">
-          <span style="font-size:22px;">${getDesignIcon(design.name)}</span>
+          ${(() => {
+            const mp = getDesignMainPhoto(design);
+            return mp
+              ? `<button type="button" class="design-header-thumb" data-zoom-label-src="${escapeHtml(mp.dataUrl)}" data-zoom-label-title="${escapeHtml(`${design.name} · 메인 사진`)}" data-zoom-label-sub="${escapeHtml(mp.label)}" title="메인 사진 크게 보기"><img src="${mp.dataUrl}" alt="${escapeHtml(design.name)}" /></button>`
+              : `<span style="font-size:22px;">${getDesignIcon(design.name)}</span>`;
+          })()}
           <h2 class="page-title">${escapeHtml(design.name)}</h2>
           ${design.code ? `<span class="page-tag">${escapeHtml(design.code)}</span>` : ""}
         </div>
@@ -2338,7 +2351,12 @@
     main.innerHTML = `
       <div class="fv-readonly-banner">
         <div class="page-title-group">
-          <span style="font-size:24px;">${getDesignIcon(design.name)}</span>
+          ${(() => {
+            const mp = getDesignMainPhoto(design);
+            return mp
+              ? `<button type="button" class="design-header-thumb" data-zoom-label-src="${escapeHtml(mp.dataUrl)}" data-zoom-label-title="${escapeHtml(`${design.name} · 메인 사진`)}" data-zoom-label-sub="${escapeHtml(mp.label)}" title="메인 사진 크게 보기"><img src="${mp.dataUrl}" alt="${escapeHtml(design.name)}" /></button>`
+              : `<span style="font-size:24px;">${getDesignIcon(design.name)}</span>`;
+          })()}
           <h2 class="page-title">${escapeHtml(design.name)}</h2>
           ${design.code ? `<span class="page-tag">${escapeHtml(design.code)}</span>` : ""}
         </div>

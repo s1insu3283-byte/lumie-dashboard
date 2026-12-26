@@ -27,7 +27,7 @@
         INVENTORY: "lumie_inv_preview_state_v1",
       };
 
-  const AUTHORS = ["신인수", "김문철", "김은순"];
+  const AUTHORS = ["신인수", "김문철", "김정섭"];
 
   // LUMIE 공통 색상 팔레트 (1번 신상 · 2번 발주 · 5번 공장 발주와 동일)
   const COLOR_MAP = {
@@ -317,7 +317,7 @@
         stage: 6,
         fabric: "TR 스판 기모",
         sizes: "S / M / L",
-        author: "김은순",
+        author: "김정섭",
         updatedAt: d11,
         createdAt: now - 86400000 * 15,
         unitCost: 16200,
@@ -361,7 +361,7 @@
         stage: 5,
         fabric: "바이오워싱 60수 코튼",
         sizes: "FREE",
-        author: "김은순",
+        author: "김정섭",
         updatedAt: today,
         createdAt: now - 86400000 * 2,
         unitCost: 14900,
@@ -395,16 +395,16 @@
         { id: "fo_1", storeId: "store-1", designId: "design_na_2612_01", orderDate: d11, color: "블랙", quantity: 80, author: "신인수" },
         { id: "fo_2", storeId: "store-2", designId: "design_na_2612_01", orderDate: d5, color: "블랙", quantity: 60, author: "김문철" },
         { id: "fo_3", storeId: "store-1", designId: "design_na_2612_01", orderDate: d11, color: "화이트", quantity: 120, author: "신인수" },
-        { id: "fo_4", storeId: "store-3", designId: "design_na_2612_01", orderDate: d5, color: "멜란지 그레이", quantity: 80, author: "김은순" },
+        { id: "fo_4", storeId: "store-3", designId: "design_na_2612_01", orderDate: d5, color: "멜란지 그레이", quantity: 80, author: "김정섭" },
 
         // 2) 패딩 조끼: 블랙 90장, 카키 60장, 베이지 40장
         { id: "fo_5", storeId: "store-2", designId: "design_na_2612_02", orderDate: d11, color: "블랙", quantity: 90, author: "신인수" },
         { id: "fo_6", storeId: "store-4", designId: "design_na_2612_02", orderDate: d5, color: "카키", quantity: 60, author: "김문철" },
-        { id: "fo_7", storeId: "store-3", designId: "design_na_2612_02", orderDate: d2, color: "베이지", quantity: 40, author: "김은순" },
+        { id: "fo_7", storeId: "store-3", designId: "design_na_2612_02", orderDate: d2, color: "베이지", quantity: 40, author: "김정섭" },
 
         // 3) 슬랙스 바지: 차콜 70장, 네이비 50장
         { id: "fo_8", storeId: "store-1", designId: "design_na_2612_03", orderDate: d34, color: "차콜", quantity: 70, author: "신인수" },
-        { id: "fo_9", storeId: "store-3", designId: "design_na_2612_03", orderDate: d11, color: "네이비", quantity: 50, author: "김은순" },
+        { id: "fo_9", storeId: "store-3", designId: "design_na_2612_03", orderDate: d11, color: "네이비", quantity: 50, author: "김정섭" },
 
         // 4) 윈드브레이커 잠바: 베이지 80장, 블랙 60장
         { id: "fo_10", storeId: "store-1", designId: "design_na_2612_04", orderDate: d5, color: "베이지", quantity: 80, author: "신인수" },
@@ -417,7 +417,7 @@
         { id: "dwl_2", date: today, designId: "design_na_2612_01", color: "블랙", quantity: 85, memo: "2차 추가생산 + 여유분 확보", author: "김문철", createdAt: now - 3600000 * 3 },
 
         // 반팔 티셔츠 화이트: 총 150장 생산 (발주 120장 → 남는 수량 30장!)
-        { id: "dwl_3", date: d2, designId: "design_na_2612_01", color: "화이트", quantity: 150, memo: "1차 대량생산 (여분 30장 포함)", author: "김은순", createdAt: now - 86400000 * 2 },
+        { id: "dwl_3", date: d2, designId: "design_na_2612_01", color: "화이트", quantity: 150, memo: "1차 대량생산 (여분 30장 포함)", author: "김정섭", createdAt: now - 86400000 * 2 },
 
         // 반팔 티셔츠 멜란지 그레이: 50장 생산 (발주 80장 → 30장 부족 / 남는 수량 0장)
         { id: "dwl_4", date: d2, designId: "design_na_2612_01", color: "멜란지 그레이", quantity: 50, memo: "1차 부분 생산 (잔여 30장 작업중)", author: "신인수", createdAt: now - 86400000 * 2 + 1000 },
@@ -429,7 +429,7 @@
         { id: "dwl_6", date: d2, designId: "design_na_2612_02", color: "카키", quantity: 68, memo: "원단 롤 끝단 여분 8장 포함", author: "신인수", createdAt: now - 86400000 * 2 + 3000 },
 
         // 슬랙스 바지 차콜: 34일 전 95장 생산 (발주 70장 → 남는 수량 25장, 장기재고 예시)
-        { id: "dwl_7", date: d34, designId: "design_na_2612_03", color: "차콜", quantity: 95, memo: "초도 1차 생산 완료", author: "김은순", createdAt: now - 86400000 * 34 },
+        { id: "dwl_7", date: d34, designId: "design_na_2612_03", color: "차콜", quantity: 95, memo: "초도 1차 생산 완료", author: "김정섭", createdAt: now - 86400000 * 34 },
 
         // 슬랙스 바지 블랙: 발주 0장인데 공장 선생산 40장 → 전량 40장 남는 수량!
         { id: "dwl_8", date: d11, designId: "design_na_2612_03", color: "블랙", quantity: 40, memo: "인기 컬러 선생산 (본사 재고)", author: "신인수", createdAt: now - 86400000 * 11 },
@@ -483,7 +483,7 @@
           date: d5,
           productionDate: null,
           memo: "홍콩 매장 추가 주문분 재고 발송",
-          author: "김은순",
+          author: "김정섭",
           createdAt: now - 86400000 * 5 + 8000,
         },
       ],

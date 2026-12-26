@@ -231,10 +231,13 @@
   }
 
   function setSyncMeta(meta) {
+    const b = getBridge();
+    const rawBy = meta?.updatedBy || getActiveAuthor();
+    const mappedBy = b && typeof b.mapLegacyAuthorName === "function" ? b.mapLegacyAuthorName(rawBy) : rawBy;
     safeWriteJson(SYNC_META_KEY, {
       revision: Number(meta?.revision || 0),
       updatedAt: meta?.updatedAt || new Date().toISOString(),
-      updatedBy: meta?.updatedBy || getActiveAuthor(),
+      updatedBy: mappedBy,
     });
   }
 
@@ -333,20 +336,27 @@
     }
 
     try {
+      b?.migrateLegacyAuthorNames?.();
+    } catch {}
+
+    try {
       b?.syncStorePaymentsToPartnership?.();
     } catch {}
+
+    const rawUpdatedBy = author || snapshot.exportedBy || getActiveAuthor();
+    const cleanUpdatedBy = b && typeof b.mapLegacyAuthorName === "function" ? b.mapLegacyAuthorName(rawUpdatedBy) : rawUpdatedBy;
 
     setSyncMeta({
       revision: revision !== null ? Number(revision) : Number(snapshot.revision || getSyncMeta().revision),
       updatedAt: updatedAt || snapshot.exportedAt || new Date().toISOString(),
-      updatedBy: author || snapshot.exportedBy || getActiveAuthor(),
+      updatedBy: cleanUpdatedBy,
     });
 
     if (b) {
       b.broadcast({
         type: "lumie:cloud-pulled",
         reason,
-        author: author || snapshot.exportedBy || "다른 기기",
+        author: cleanUpdatedBy || "다른 기기",
         revision: revision !== null ? Number(revision) : Number(snapshot.revision || 0),
       });
       b.broadcast({ type: "lumie:new-arrivals-updated", reason });

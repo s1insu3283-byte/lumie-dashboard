@@ -6,7 +6,7 @@
   const CLOUD_CONFIG_KEY = "shin_kim_cloud_config_v1";
   const SESSION_AUTH_KEY = "shin_kim_session_author_v1";
 
-  const AUTHORS = ["신인수", "김문철", "김은순"];
+  const AUTHORS = ["신인수", "김문철", "김정섭"];
   const DEFAULT_PIN = "0000";
 
   // ──────────────────────────────
@@ -21,6 +21,7 @@
 
   function normalizeAuthor(name) {
     if (name === "박문철") return "김문철";
+    if (name === "김은순") return "김정섭";
     return AUTHORS.includes(name) ? name : AUTHORS[0];
   }
 

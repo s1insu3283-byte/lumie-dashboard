@@ -6,7 +6,7 @@
   // =========================================================================
   const STORAGE_KEY = "lumie_factory_order_dashboard_v1";
   const THEME_KEY = "lumie_factory_order_theme_v1";
-  const AUTHORS = ["신인수", "김문철", "김은순"];
+  const AUTHORS = ["신인수", "김문철", "김정섭"];
 
   // 1번 발주 대시보드(colorTheme.ts)와 동일한 동적 의류 색상 테마 맵
   const COLOR_MAP = {
@@ -240,27 +240,27 @@
         // 디자인 1: 20수 싱글 오버핏 반팔 티셔츠
         { id: "ord-101", storeId: "store-1", designId: "design-1", orderDate: "2026-11-20", color: "블랙", quantity: 80, memo: "초도 발주", author: "신인수", createdAt: baseTs + 1000 },
         { id: "ord-102", storeId: "store-2", designId: "design-1", orderDate: "2026-11-22", color: "블랙", quantity: 60, memo: "매장 진열용", author: "김문철", createdAt: baseTs + 2000 },
-        { id: "ord-103", storeId: "store-3", designId: "design-1", orderDate: "2026-11-25", color: "블랙", quantity: 50, memo: "리오더 1차", author: "김은순", createdAt: baseTs + 3000 },
+        { id: "ord-103", storeId: "store-3", designId: "design-1", orderDate: "2026-11-25", color: "블랙", quantity: 50, memo: "리오더 1차", author: "김정섭", createdAt: baseTs + 3000 },
         { id: "ord-104", storeId: "store-1", designId: "design-1", orderDate: "2026-11-20", color: "화이트", quantity: 100, memo: "초도 발주", author: "신인수", createdAt: baseTs + 4000 },
         { id: "ord-105", storeId: "store-4", designId: "design-1", orderDate: "2026-11-24", color: "화이트", quantity: 70, memo: "주말 행사 물량", author: "김문철", createdAt: baseTs + 5000 },
-        { id: "ord-106", storeId: "store-5", designId: "design-1", orderDate: "2026-11-26", color: "멜란지 그레이", quantity: 45, memo: "신규 컬러 테스트", author: "김은순", createdAt: baseTs + 6000 },
+        { id: "ord-106", storeId: "store-5", designId: "design-1", orderDate: "2026-11-26", color: "멜란지 그레이", quantity: 45, memo: "신규 컬러 테스트", author: "김정섭", createdAt: baseTs + 6000 },
         { id: "ord-107", storeId: "store-2", designId: "design-1", orderDate: "2026-11-28", color: "멜란지 그레이", quantity: 35, memo: "추가 주문", author: "신인수", createdAt: baseTs + 7000 },
 
         // 디자인 2: 경량 덕다운 퀄팅 패딩 조끼
         { id: "ord-201", storeId: "store-2", designId: "design-2", orderDate: "2026-11-21", color: "블랙", quantity: 60, memo: "겨울 초도", author: "신인수", createdAt: baseTs + 8000 },
-        { id: "ord-202", storeId: "store-3", designId: "design-2", orderDate: "2026-11-23", color: "블랙", quantity: 40, memo: "본점 물량", author: "김은순", createdAt: baseTs + 9000 },
+        { id: "ord-202", storeId: "store-3", designId: "design-2", orderDate: "2026-11-23", color: "블랙", quantity: 40, memo: "본점 물량", author: "김정섭", createdAt: baseTs + 9000 },
         { id: "ord-203", storeId: "store-1", designId: "design-2", orderDate: "2026-11-24", color: "카키", quantity: 50, memo: "홍콩 인기 컬러", author: "김문철", createdAt: baseTs + 10000 },
         { id: "ord-204", storeId: "store-5", designId: "design-2", orderDate: "2026-11-27", color: "카키", quantity: 30, memo: "매장 요청", author: "신인수", createdAt: baseTs + 11000 },
 
         // 디자인 3: 테이퍼드 밴딩 슬랙스 바지
         { id: "ord-301", storeId: "store-2", designId: "design-3", orderDate: "2026-11-22", color: "차콜", quantity: 70, memo: "기본 물량", author: "신인수", createdAt: baseTs + 12000 },
         { id: "ord-302", storeId: "store-4", designId: "design-3", orderDate: "2026-11-26", color: "차콜", quantity: 50, memo: "센트럴점 리오더", author: "김문철", createdAt: baseTs + 13000 },
-        { id: "ord-303", storeId: "store-3", designId: "design-3", orderDate: "2026-11-25", color: "네이비", quantity: 55, memo: "오피스룩 수요", author: "김은순", createdAt: baseTs + 14000 },
+        { id: "ord-303", storeId: "store-3", designId: "design-3", orderDate: "2026-11-25", color: "네이비", quantity: 55, memo: "오피스룩 수요", author: "김정섭", createdAt: baseTs + 14000 },
 
         // 디자인 4: 헤비웨이트 후드 윈드브레이커 잠바
         { id: "ord-401", storeId: "store-3", designId: "design-4", orderDate: "2026-11-23", color: "베이지", quantity: 50, memo: "사전 예약 발주", author: "신인수", createdAt: baseTs + 15000 },
         { id: "ord-402", storeId: "store-1", designId: "design-4", orderDate: "2026-11-27", color: "베이지", quantity: 40, memo: "홍콩 추가분", author: "김문철", createdAt: baseTs + 16000 },
-        { id: "ord-403", storeId: "store-4", designId: "design-4", orderDate: "2026-11-29", color: "블랙", quantity: 65, memo: "초도 배정", author: "김은순", createdAt: baseTs + 17000 },
+        { id: "ord-403", storeId: "store-4", designId: "design-4", orderDate: "2026-11-29", color: "블랙", quantity: 65, memo: "초도 배정", author: "김정섭", createdAt: baseTs + 17000 },
       ],
       // ★ 일별 공장 작업 저장 기록 (단일 진실 공급원)
       dailyWorkLogs: [
@@ -293,7 +293,7 @@
           color: "화이트",
           quantity: 80,
           memo: "오늘 공장 우선 투입",
-          author: "김은순",
+          author: "김정섭",
           createdAt: baseTs + 22000,
           updatedAt: baseTs + 22000,
         },
@@ -327,7 +327,7 @@
           id: "hist-3",
           date: today,
           time: "09:30",
-          author: "김은순",
+          author: "김정섭",
           designName: "20수 싱글 오버핏 반팔 티셔츠",
           color: "화이트",
           prevQty: 0,
@@ -2799,7 +2799,7 @@
       ${buildPrintLabelSectionHtml(uniqueDesigns)}
 
       <div class="ps-sign-row">
-        <div>발주처: <strong>LUMIE</strong> (신인수 · 김문철 · 김은순)</div>
+        <div>발주처: <strong>LUMIE</strong> (신인수 · 김문철 · 김정섭)</div>
         <div>공장 접수 확인: _____________________ (서명)</div>
       </div>
     `;

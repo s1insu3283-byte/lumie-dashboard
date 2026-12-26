@@ -1,6 +1,6 @@
 /**
  * LUMIE 통합 대시보드 브릿지
- * - 통합 PIN 인증 (신인수 · 김문철 · 김은순 + 공장 열람전용)
+ * - 통합 PIN 인증 (신인수 · 김문철 · 김정섭 + 공장 열람전용)
  * - 1↔2↔3↔4↔5 실시간 자동 데이터 연동:
  *   ① 1번 신상 등록/원가·컬러 수정 → 2번 발주 대시보드(의류·정밀원가·공급가) + 5번 공장 발주 디자인·색상 즉시 자동 반영
  *   ② 2번 발주 매장 추가 → 3번 매장별 입출금 + 5번 공장 발주 자동 추가
@@ -12,8 +12,8 @@
   "use strict";
 
   const FACTORY_VIEWER = "공장";
-  const ADMIN_AUTHORS = ["신인수", "김문철", "김은순"];
-  const AUTHORS = ["신인수", "김문철", "김은순", FACTORY_VIEWER];
+  const ADMIN_AUTHORS = ["신인수", "김문철", "김정섭"];
+  const AUTHORS = ["신인수", "김문철", "김정섭", FACTORY_VIEWER];
   const DEFAULT_PIN = "0000";
 
   const KEYS = {
@@ -53,9 +53,102 @@
   // ──────────────────────────────
   // 공통 유틸리티
   // ──────────────────────────────
+  const LEGACY_AUTHOR_MAP = {
+    박문철: "김문철",
+    김은순: "김정섭",
+  };
+
+  function mapLegacyAuthorName(name) {
+    return typeof name === "string" && Object.prototype.hasOwnProperty.call(LEGACY_AUTHOR_MAP, name)
+      ? LEGACY_AUTHOR_MAP[name]
+      : name;
+  }
+
   function normalizeAuthor(name) {
-    if (name === "박문철") return "김문철";
-    return AUTHORS.includes(name) ? name : AUTHORS[0];
+    const mapped = mapLegacyAuthorName(name);
+    return AUTHORS.includes(mapped) ? mapped : AUTHORS[0];
+  }
+
+  const AUTHOR_FIELD_KEYS = new Set([
+    "author",
+    "activeAuthor",
+    "updatedBy",
+    "createdBy",
+    "checkedBy",
+    "lastAuthor",
+    "exportedBy",
+  ]);
+
+  function replaceLegacyAuthorInObject(node, replaceDetailText = false) {
+    let changed = false;
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) {
+        if (replaceLegacyAuthorInObject(node[i], replaceDetailText)) changed = true;
+      }
+      return changed;
+    }
+    if (!node || typeof node !== "object") return false;
+    for (const k of Object.keys(node)) {
+      const v = node[k];
+      if (typeof v === "string") {
+        if (AUTHOR_FIELD_KEYS.has(k) && v === "김은순") {
+          node[k] = "김정섭";
+          changed = true;
+        } else if (replaceDetailText && k === "detail" && v.includes("김은순")) {
+          node[k] = v.replace(/김은순/g, "김정섭");
+          changed = true;
+        }
+      } else if (v && typeof v === "object") {
+        if (replaceLegacyAuthorInObject(v, replaceDetailText)) changed = true;
+      }
+    }
+    return changed;
+  }
+
+  // 기존 저장된 데이터(활동이력·입출금·자금·공장·재고·신상·체크리스트)의 '김은순' 작성자 표기를 '김정섭'으로 안전하게 자동 전환
+  function migrateLegacyAuthorNames() {
+    let anyChanged = false;
+    try {
+      for (const sKey of [KEYS.SESSION_AUTHOR, KEYS.LEGACY_SESSION_AUTHOR]) {
+        const sv = sessionStorage.getItem(sKey);
+        if (sv === "김은순") {
+          sessionStorage.setItem(sKey, "김정섭");
+          anyChanged = true;
+        }
+      }
+    } catch {}
+    try {
+      if (localStorage.getItem(KEYS.LAST_AUTHOR) === "김은순") {
+        localStorage.setItem(KEYS.LAST_AUTHOR, "김정섭");
+        anyChanged = true;
+      }
+    } catch {}
+
+    const jsonKeys = [
+      { key: KEYS.ACTIVITY_LOG, detail: true },
+      { key: KEYS.NEW_ARRIVALS, detail: false },
+      { key: KEYS.ORDER_STORES, detail: false },
+      { key: KEYS.ORDER_GARMENTS, detail: false },
+      { key: KEYS.ORDER_LIST, detail: false },
+      { key: KEYS.STORE_LEDGER, detail: false },
+      { key: KEYS.PARTNERSHIP, detail: false },
+      { key: KEYS.FACTORY, detail: false },
+      { key: KEYS.INVENTORY, detail: false },
+      { key: "china_sourcing_matrix_v2", detail: false },
+      { key: "china_sourcing_vendors_v1", detail: false },
+      { key: "lumie_sync_meta_v1", detail: false },
+    ];
+
+    for (const { key, detail } of jsonKeys) {
+      const parsed = safeReadJson(key, null);
+      if (parsed && typeof parsed === "object") {
+        if (replaceLegacyAuthorInObject(parsed, detail)) {
+          safeWriteJson(key, parsed);
+          anyChanged = true;
+        }
+      }
+    }
+    return anyChanged;
   }
 
   function isFactoryViewer(author) {
@@ -376,27 +469,38 @@
     const lsList = safeReadJson(KEYS.NEW_ARRIVALS, null);
     const idbSavedAt = Number(idbMeta?.savedAt || 0);
 
+    const finalizeLoaded = (arr) => {
+      if (Array.isArray(arr) && replaceLegacyAuthorInObject(arr, false)) {
+        vaultSet(KEYS.NEW_ARRIVALS, arr).catch(() => {});
+      }
+      return arr;
+    };
+
     // localStorage가 축소 미러 모드라면 무조건 IndexedDB 원본 반환
     if (idbOnly && Array.isArray(idbList)) {
-      return idbList;
+      return finalizeLoaded(idbList);
     }
 
     if (Array.isArray(idbList) && Array.isArray(lsList)) {
-      if (idbSavedAt > lsSavedAt) return idbList;
+      if (idbSavedAt > lsSavedAt) return finalizeLoaded(idbList);
       if (lsSavedAt > idbSavedAt) {
+        replaceLegacyAuthorInObject(lsList, false);
         vaultSet(KEYS.NEW_ARRIVALS, lsList).catch(() => {});
         vaultSet(KEYS.NEW_ARRIVALS_META, { savedAt: lsSavedAt, photoCount: countPhotosInNewArrivals(lsList) }).catch(() => {});
         return lsList;
       }
-      return countPhotosInNewArrivals(idbList) >= countPhotosInNewArrivals(lsList) ? idbList : lsList;
+      return finalizeLoaded(
+        countPhotosInNewArrivals(idbList) >= countPhotosInNewArrivals(lsList) ? idbList : lsList
+      );
     }
 
     if (Array.isArray(idbList) && idbList.length > 0) {
-      return idbList;
+      return finalizeLoaded(idbList);
     }
 
     if (Array.isArray(lsList) && lsList.length > 0) {
       // 최초 1회 IndexedDB로 자동 이관
+      replaceLegacyAuthorInObject(lsList, false);
       vaultSet(KEYS.NEW_ARRIVALS, lsList).catch(() => {});
       vaultSet(KEYS.NEW_ARRIVALS_META, {
         savedAt: lsSavedAt || Date.now(),
@@ -409,7 +513,7 @@
     if (Array.isArray(ensured) && ensured.length > 0) {
       await saveNewArrivalsFull(ensured);
     }
-    return ensured;
+    return finalizeLoaded(ensured);
   }
 
   function formatMoney(num) {
@@ -419,33 +523,47 @@
   // ──────────────────────────────
   // 1. 통합 PIN 인증 및 작업자 세션
   // ──────────────────────────────
+  const LEGACY_CUSTOM_PIN_MARKER = "__legacy_kimeunsun_pin__";
+
+  function applyPinsWithLegacyCompat(source, defaults) {
+    const merged = { ...defaults };
+    let needsSave = false;
+    for (const a of AUTHORS) {
+      if (typeof source[a] === "string" && source[a].startsWith("pin1_")) {
+        merged[a] = source[a];
+      } else {
+        needsSave = true;
+      }
+    }
+    // 기존 '김은순' 계정의 비밀번호 호환: '김정섭' 해시가 아직 없을 때 기존 '김은순' 커스텀 PIN 보존
+    const hasNewHash = typeof source["김정섭"] === "string" && source["김정섭"].startsWith("pin1_");
+    const legacyHash =
+      typeof source["김은순"] === "string" && source["김은순"].startsWith("pin1_")
+        ? source["김은순"]
+        : null;
+    if (!hasNewHash && legacyHash) {
+      if (legacyHash !== hashPin("김은순", DEFAULT_PIN)) {
+        merged["김정섭"] = LEGACY_CUSTOM_PIN_MARKER;
+        merged["김은순"] = legacyHash;
+      }
+    }
+    return { merged, needsSave };
+  }
+
   function getPins() {
     const defaults = createDefaultPins();
     const stored = safeReadJson(KEYS.AUTH_PINS, null);
     if (stored && typeof stored === "object") {
-      const merged = { ...defaults };
-      let needsSave = false;
-      for (const a of AUTHORS) {
-        if (typeof stored[a] === "string" && stored[a].startsWith("pin1_")) {
-          merged[a] = stored[a];
-        } else {
-          needsSave = true;
-        }
-      }
+      const { merged, needsSave } = applyPinsWithLegacyCompat(stored, defaults);
       if (needsSave) safeWriteJson(KEYS.AUTH_PINS, merged);
       return merged;
     }
 
     const legacyLedger = safeReadJson(KEYS.STORE_LEDGER, null);
     if (legacyLedger && legacyLedger.authorPins && typeof legacyLedger.authorPins === "object") {
-      const migrated = { ...defaults };
-      for (const a of AUTHORS) {
-        if (typeof legacyLedger.authorPins[a] === "string" && legacyLedger.authorPins[a].startsWith("pin1_")) {
-          migrated[a] = legacyLedger.authorPins[a];
-        }
-      }
-      safeWriteJson(KEYS.AUTH_PINS, migrated);
-      return migrated;
+      const { merged } = applyPinsWithLegacyCompat(legacyLedger.authorPins, defaults);
+      safeWriteJson(KEYS.AUTH_PINS, merged);
+      return merged;
     }
 
     safeWriteJson(KEYS.AUTH_PINS, defaults);
@@ -456,7 +574,23 @@
     const norm = normalizeAuthor(author);
     if (!isValidPin(inputPin)) return false;
     const pins = getPins();
-    return pins[norm] === hashPin(norm, inputPin);
+    if (pins[norm] === hashPin(norm, inputPin)) return true;
+    // 기존 '김은순' 커스텀 비밀번호로 로그인 시 자동 일치 확인 후 '김정섭' 해시로 안전 이관
+    if (norm === "김정섭") {
+      const rawStored = safeReadJson(KEYS.AUTH_PINS, null);
+      const legacyHash =
+        (typeof pins["김은순"] === "string" && pins["김은순"].startsWith("pin1_") ? pins["김은순"] : null) ||
+        (rawStored && typeof rawStored["김은순"] === "string" && rawStored["김은순"].startsWith("pin1_")
+          ? rawStored["김은순"]
+          : null);
+      if (legacyHash && legacyHash === hashPin("김은순", inputPin)) {
+        pins["김정섭"] = hashPin("김정섭", inputPin);
+        delete pins["김은순"];
+        safeWriteJson(KEYS.AUTH_PINS, pins);
+        return true;
+      }
+    }
+    return false;
   }
 
   function changePin(author, currentPin, newPin) {
@@ -472,6 +606,7 @@
 
     const pins = getPins();
     pins[norm] = hashPin(norm, newPin);
+    if (norm === "김정섭") delete pins["김은순"];
     safeWriteJson(KEYS.AUTH_PINS, pins);
 
     const ledger = safeReadJson(KEYS.STORE_LEDGER, null);
@@ -487,9 +622,10 @@
 
   function getSessionAuthor() {
     try {
-      const val =
+      const raw =
         sessionStorage.getItem(KEYS.SESSION_AUTHOR) ||
         sessionStorage.getItem(KEYS.LEGACY_SESSION_AUTHOR);
+      const val = mapLegacyAuthorName(raw);
       return val && AUTHORS.includes(val) ? val : null;
     } catch {
       return null;
@@ -500,7 +636,7 @@
     const session = getSessionAuthor();
     if (session) return session;
     try {
-      const last = localStorage.getItem(KEYS.LAST_AUTHOR);
+      const last = mapLegacyAuthorName(localStorage.getItem(KEYS.LAST_AUTHOR));
       if (last && AUTHORS.includes(last)) return last;
     } catch {}
     return AUTHORS[0];
@@ -2219,6 +2355,10 @@
     });
   }
 
+  try {
+    migrateLegacyAuthorNames();
+  } catch {}
+
   global.LumieBridge = {
     FACTORY_VIEWER,
     ADMIN_AUTHORS,
@@ -2226,7 +2366,9 @@
     DEFAULT_PIN,
     KEYS,
     MODULE_META,
+    mapLegacyAuthorName,
     normalizeAuthor,
+    migrateLegacyAuthorNames,
     isFactoryViewer,
     canAccessModule,
     isValidPin,

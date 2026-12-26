@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>동업 자금 · 배당 · 지출 관리</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="../../assets/lumie-bridge.js"></script>
+  <script src="../../assets/lumie-bridge.js?v=20261226a"></script>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
@@ -406,7 +406,7 @@
               >
                 <option value="shin">신인수 에게 입금</option>
                 <option value="moon">김문철 에게 입금</option>
-                <option value="eun">김은순 에게 입금</option>
+                <option value="eun">김정섭 에게 입금</option>
               </select>
               <input
                 type="text"
@@ -477,7 +477,7 @@
                   <th class="px-5 py-3 font-semibold text-right">총 배당액</th>
                   <th class="px-5 py-3 font-semibold text-right">신인수 (25%)</th>
                   <th class="px-5 py-3 font-semibold text-right">김문철 (50%)</th>
-                  <th class="px-5 py-3 font-semibold text-right">김은순 (25%)</th>
+                  <th class="px-5 py-3 font-semibold text-right">김정섭 (25%)</th>
                   <th class="px-5 py-3 font-semibold text-center">관리</th>
                 </tr>
               </thead>
@@ -518,7 +518,7 @@
                   <option value="company">회사 계좌</option>
                   <option value="shin">신인수 선지출</option>
                   <option value="moon">김문철 선지출</option>
-                  <option value="eun">김은순 선지출</option>
+                  <option value="eun">김정섭 선지출</option>
                 </select>
               </div>
             </div>
@@ -566,7 +566,7 @@
                 <option value="company">회사 계좌</option>
                 <option value="shin">신인수 선지출</option>
                 <option value="moon">김문철 선지출</option>
-                <option value="eun">김은순 선지출</option>
+                <option value="eun">김정섭 선지출</option>
               </select>
               <button
                 type="submit"
@@ -1170,7 +1170,7 @@
       },
       {
         id: 'eun',
-        name: '김은순',
+        name: '김정섭',
         share: 25,
         ratio: 0.25,
         badgeBg: 'bg-emerald-50 text-emerald-700',
@@ -1256,7 +1256,7 @@
       '기타':          { bg: '#f1f5f9', text: '#475569', border: '#cbd5e1', dot: '#64748b' }
     };
 
-    // 사람/결제구분별 고유 색상 팔레트 (신인수: 파랑, 김문철: 보라, 김은순: 초록, 회사 계좌: 슬레이트)
+    // 사람/결제구분별 고유 색상 팔레트 (신인수: 파랑, 김문철: 보라, 김정섭: 초록, 회사 계좌: 슬레이트)
     const PERSON_COLOR_STYLES = {
       shin:    { bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe', dot: '#2563eb', titleColor: '#1d4ed8' },
       moon:    { bg: '#f5f3ff', text: '#6d28d9', border: '#ddd6fe', dot: '#7c3aed', titleColor: '#6d28d9' },
@@ -1268,7 +1268,7 @@
       const k = String(keyOrName || '').trim();
       if (k === 'shin' || k === '신인수') return PERSON_COLOR_STYLES.shin;
       if (k === 'moon' || k === '김문철' || k === '박문철') return PERSON_COLOR_STYLES.moon;
-      if (k === 'eun' || k === '김은순') return PERSON_COLOR_STYLES.eun;
+      if (k === 'eun' || k === '김정섭' || k === '김은순') return PERSON_COLOR_STYLES.eun;
       return PERSON_COLOR_STYLES.company;
     }
 
@@ -1285,7 +1285,8 @@
     }
 
     function renderAuthorChip(author) {
-      const name = author || '신인수';
+      const rawName = author || '신인수';
+      const name = rawName === '김은순' ? '김정섭' : rawName;
       const s = getPersonThemeByKeyOrName(name);
       return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold border ml-1.5 align-middle" style="background:${s.bg};color:${s.text};border-color:${s.border};">👤 ${escapeHtml(name)}</span>`;
     }
@@ -2278,7 +2279,7 @@
           { label: '내용 / 회차', value: memo },
           { label: '신인수 (25%)', value: formatWonWithKorean(splits.shin) },
           { label: '김문철 (50%)', value: formatWonWithKorean(splits.moon) },
-          { label: '김은순 (25%)', value: formatWonWithKorean(splits.eun) },
+          { label: '김정섭 (25%)', value: formatWonWithKorean(splits.eun) },
           { label: '지급 처리', value: markPaid ? '전원 지급완료로 기록' : '미지급 상태로 기록' }
         ],
         warning,
@@ -3014,7 +3015,7 @@
           date: item.date || '',
           order: idx,
           category: '배당 지급',
-          subLabel: '신인수·김문철·김은순',
+          subLabel: '신인수·김문철·김정섭',
           title: item.memo || '정기 배당',
           inAmount: 0,
           outAmount: amt,

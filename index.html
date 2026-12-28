@@ -268,7 +268,7 @@
       </section>
 
       <footer class="home-footer">
-        <p>LUMIE 통합 관리 시스템 · 신인수 · 김문철 · 김정섭 · 공장(열람전용) · 모든 작업 내역에 작업자 이름이 자동 표시됩니다.</p>
+        <p>LUMIE 통합 관리 시스템 · 신인수 · 김문철 · 공장(열람전용) · 모든 작업 내역에 작업자 이름이 자동 표시됩니다.</p>
       </footer>
     </main>
   </div>
@@ -331,7 +331,7 @@
   </div>
 
   <!-- =========================================================
-       3. 통합 작업자 비밀번호(PIN) 로그인 모달 (작업자 4명: 관리자 3명 + 공장 열람전용 1명)
+       3. 통합 작업자 비밀번호(PIN) 로그인 모달 (작업자 3명: 관리자 2명 + 공장 열람전용 1명)
        ========================================================= -->
   <div id="pinLoginModal" class="lumie-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pinLoginTitle" hidden>
     <div class="lumie-modal lumie-modal-pin">
@@ -347,7 +347,7 @@
         본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력해 주세요. (공장 계정은 5번 공장 발주 작업내역 열람 전용입니다)
       </p>
 
-      <div class="pin-author-grid pin-author-grid-4" id="pinAuthorGrid">
+      <div class="pin-author-grid" id="pinAuthorGrid">
         <button type="button" class="pin-author-btn active" data-pin-author="신인수">
           <span class="pin-avatar">신</span>
           <span>신인수</span>
@@ -355,10 +355,6 @@
         <button type="button" class="pin-author-btn" data-pin-author="김문철">
           <span class="pin-avatar">김</span>
           <span>김문철</span>
-        </button>
-        <button type="button" class="pin-author-btn" data-pin-author="김정섭">
-          <span class="pin-avatar">정</span>
-          <span>김정섭</span>
         </button>
         <button type="button" class="pin-author-btn pin-author-factory" data-pin-author="공장">
           <span class="pin-avatar">🏭</span>
@@ -423,7 +419,6 @@
           <select id="pinChangeAuthor">
             <option value="신인수">신인수</option>
             <option value="김문철">김문철</option>
-            <option value="김정섭">김정섭</option>
             <option value="공장">공장 (열람전용)</option>
           </select>
         </div>
@@ -472,7 +467,6 @@
           <option value="ALL">전체 작업자</option>
           <option value="신인수">신인수</option>
           <option value="김문철">김문철</option>
-          <option value="김정섭">김정섭</option>
           <option value="공장">공장 (열람전용)</option>
         </select>
         <select id="activityFilterModule">
@@ -658,8 +652,8 @@
   <!-- 토스트 알림 -->
   <div id="portalToast" class="portal-toast" hidden></div>
 
-  <script src="assets/lumie-bridge.js?v=20261226a"></script>
-  <script src="assets/lumie-cloud.js?v=20261226a"></script>
-  <script src="assets/lumie-portal.js?v=20261226a"></script>
+  <script src="assets/lumie-bridge.js?v=20261228a"></script>
+  <script src="assets/lumie-cloud.js?v=20261228a"></script>
+  <script src="assets/lumie-portal.js?v=20261228a"></script>
 </body>
 </html>

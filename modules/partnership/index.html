@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>동업 자금 · 배당 · 지출 관리</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="../../assets/lumie-bridge.js?v=20261226a"></script>
+  <script src="../../assets/lumie-bridge.js?v=20261228a"></script>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
@@ -36,7 +36,7 @@
       <div class="p-6 border-b border-slate-100">
         <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Partnership Ledger</p>
         <h1 class="text-lg font-bold text-slate-900 mt-1">동업 자금 관리</h1>
-        <p class="text-xs text-slate-500 mt-1">지분율 25% : 50% : 25%</p>
+        <p class="text-xs text-slate-500 mt-1">지분율 50% : 50%</p>
         <div class="mt-3 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#fdf6e4] border border-[#eadbc1] text-xs">
           <span class="font-bold text-[#463329]">👤 작업자: <strong id="partnership-active-author">신인수</strong></span>
           <span class="text-[10px] font-semibold text-[#b86439]">자동연동</span>
@@ -275,7 +275,7 @@
         </div>
 
         <!-- 동업자별 지분 및 요약 카드 -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="overview-partner-cards"></div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="overview-partner-cards"></div>
 
         <!-- 중단 2열: 배당 자동 계산기 & 유보금 입금 내역 -->
         <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
@@ -284,7 +284,7 @@
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="text-base font-bold text-slate-900">배당 자동 계산 및 실행</h3>
-                <p class="text-xs text-slate-500 mt-0.5">배당 총액을 입력하면 지분율(25% : 50% : 25%)에 따라 자동 분배됩니다.</p>
+                <p class="text-xs text-slate-500 mt-0.5">배당 총액을 입력하면 지분율(50% : 50%)에 따라 자동 분배됩니다.</p>
               </div>
               <button
                 type="button"
@@ -335,7 +335,7 @@
                   <span class="text-xs font-semibold text-slate-600">동업자별 배당금 미리보기</span>
                   <span id="dividend-preview-warning" class="text-xs font-medium text-amber-600 hidden"></span>
                 </div>
-                <div id="dividend-preview-grid" class="grid grid-cols-3 gap-3"></div>
+                <div id="dividend-preview-grid" class="grid grid-cols-2 gap-3"></div>
               </div>
 
               <div class="flex flex-wrap items-center justify-between gap-3">
@@ -390,7 +390,7 @@
             </div>
 
             <!-- 동업자별 미정산 잔액 빠른 선택 카드 -->
-            <div id="overview-reimburse-status" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+            <div id="overview-reimburse-status" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
             <!-- 정산 입금 등록 폼 -->
             <form onsubmit="addOverviewReimbursement(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 bg-blue-50/50 p-4 rounded-xl border border-blue-100">
@@ -406,7 +406,6 @@
               >
                 <option value="shin">신인수 에게 입금</option>
                 <option value="moon">김문철 에게 입금</option>
-                <option value="eun">김정섭 에게 입금</option>
               </select>
               <input
                 type="text"
@@ -475,9 +474,8 @@
                   <th class="px-5 py-3 font-semibold">배당일</th>
                   <th class="px-5 py-3 font-semibold">내용</th>
                   <th class="px-5 py-3 font-semibold text-right">총 배당액</th>
-                  <th class="px-5 py-3 font-semibold text-right">신인수 (25%)</th>
+                  <th class="px-5 py-3 font-semibold text-right">신인수 (50%)</th>
                   <th class="px-5 py-3 font-semibold text-right">김문철 (50%)</th>
-                  <th class="px-5 py-3 font-semibold text-right">김정섭 (25%)</th>
                   <th class="px-5 py-3 font-semibold text-center">관리</th>
                 </tr>
               </thead>
@@ -518,7 +516,6 @@
                   <option value="company">회사 계좌</option>
                   <option value="shin">신인수 선지출</option>
                   <option value="moon">김문철 선지출</option>
-                  <option value="eun">김정섭 선지출</option>
                 </select>
               </div>
             </div>
@@ -566,7 +563,6 @@
                 <option value="company">회사 계좌</option>
                 <option value="shin">신인수 선지출</option>
                 <option value="moon">김문철 선지출</option>
-                <option value="eun">김정섭 선지출</option>
               </select>
               <button
                 type="submit"
@@ -1148,13 +1144,13 @@
       '기타'
     ];
 
-    // 동업자 고정 설정 (25% : 50% : 25%)
+    // 동업자 고정 설정 (50% : 50%)
     const PARTNERS = [
       {
         id: 'shin',
         name: '신인수',
-        share: 25,
-        ratio: 0.25,
+        share: 50,
+        ratio: 0.5,
         badgeBg: 'bg-blue-50 text-blue-700',
         avatarBg: 'bg-blue-100 text-blue-700',
         accentText: 'text-blue-600'
@@ -1167,15 +1163,6 @@
         badgeBg: 'bg-purple-50 text-purple-700',
         avatarBg: 'bg-purple-100 text-purple-700',
         accentText: 'text-purple-600'
-      },
-      {
-        id: 'eun',
-        name: '김정섭',
-        share: 25,
-        ratio: 0.25,
-        badgeBg: 'bg-emerald-50 text-emerald-700',
-        avatarBg: 'bg-emerald-100 text-emerald-700',
-        accentText: 'text-emerald-600'
       }
     ];
 
@@ -1183,7 +1170,7 @@
       return {
         baseReserve: 0,
         reserveDeposits: [], // { id, date, memo, amount }
-        dividends: [],       // { id, date, memo, totalAmount, splits: { shin, moon, eun }, paid: { shin, moon, eun } }
+        dividends: [],       // { id, date, memo, totalAmount, splits: { shin, moon }, paid: { shin, moon } }
         expenses: [],        // { id, date, category, title, amount, payer }
         reimbursements: [],  // { id, partnerId, date, memo, amount } - 회사 -> 개인 선지출 정산 입금
         personalRecords: []  // { id, partnerId, date, type, memo, amount }
@@ -1191,7 +1178,7 @@
     }
 
     let state = loadState();
-    let currentPage = 'overview'; // 'overview' | 'ledger' | 'shin' | 'moon' | 'eun'
+    let currentPage = 'overview'; // 'overview' | 'ledger' | 'shin' | 'moon'
     let monthFilters = {
       overview: '',
       ledger: '',
@@ -1256,11 +1243,10 @@
       '기타':          { bg: '#f1f5f9', text: '#475569', border: '#cbd5e1', dot: '#64748b' }
     };
 
-    // 사람/결제구분별 고유 색상 팔레트 (신인수: 파랑, 김문철: 보라, 김정섭: 초록, 회사 계좌: 슬레이트)
+    // 사람/결제구분별 고유 색상 팔레트 (신인수: 파랑, 김문철: 보라, 회사 계좌: 슬레이트)
     const PERSON_COLOR_STYLES = {
       shin:    { bg: '#eff6ff', text: '#1d4ed8', border: '#bfdbfe', dot: '#2563eb', titleColor: '#1d4ed8' },
       moon:    { bg: '#f5f3ff', text: '#6d28d9', border: '#ddd6fe', dot: '#7c3aed', titleColor: '#6d28d9' },
-      eun:     { bg: '#ecfdf5', text: '#047857', border: '#a7f3d0', dot: '#059669', titleColor: '#047857' },
       company: { bg: '#f1f5f9', text: '#334155', border: '#cbd5e1', dot: '#475569', titleColor: '#0f172a' }
     };
 
@@ -1268,7 +1254,6 @@
       const k = String(keyOrName || '').trim();
       if (k === 'shin' || k === '신인수') return PERSON_COLOR_STYLES.shin;
       if (k === 'moon' || k === '김문철' || k === '박문철') return PERSON_COLOR_STYLES.moon;
-      if (k === 'eun' || k === '김정섭' || k === '김은순') return PERSON_COLOR_STYLES.eun;
       return PERSON_COLOR_STYLES.company;
     }
 
@@ -1285,8 +1270,7 @@
     }
 
     function renderAuthorChip(author) {
-      const rawName = author || '신인수';
-      const name = rawName === '김은순' ? '김정섭' : rawName;
+      const name = author || '신인수';
       const s = getPersonThemeByKeyOrName(name);
       return `<span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold border ml-1.5 align-middle" style="background:${s.bg};color:${s.text};border-color:${s.border};">👤 ${escapeHtml(name)}</span>`;
     }
@@ -1555,13 +1539,12 @@
       return partner ? `${partner.name} 선지출` : '기타';
     }
 
-    // 지분율 25:50:25 정확한 원 단위 분배 (합계 100% 일치, 25% 동업자 동일 금액 보장)
+    // 지분율 50:50 정확한 원 단위 분배 (합계 100% 일치)
     function calculateDividendSplits(totalAmount) {
       const total = Math.max(0, Math.round(Number(totalAmount) || 0));
-      const shin = Math.round(total * 0.25);
-      const eun = Math.round(total * 0.25);
-      const moon = total - shin - eun;
-      return { shin, moon, eun };
+      const shin = Math.round(total * 0.5);
+      const moon = total - shin;
+      return { shin, moon };
     }
 
     // 동업자별 선지출 총액, 회사 정산 입금 총액, 남은 미정산 잔액 계산
@@ -2277,9 +2260,8 @@
           { label: '작업자', value: op },
           { label: '배당일', value: date },
           { label: '내용 / 회차', value: memo },
-          { label: '신인수 (25%)', value: formatWonWithKorean(splits.shin) },
+          { label: '신인수 (50%)', value: formatWonWithKorean(splits.shin) },
           { label: '김문철 (50%)', value: formatWonWithKorean(splits.moon) },
-          { label: '김정섭 (25%)', value: formatWonWithKorean(splits.eun) },
           { label: '지급 처리', value: markPaid ? '전원 지급완료로 기록' : '미지급 상태로 기록' }
         ],
         warning,
@@ -2296,8 +2278,7 @@
         author: op,
         paid: {
           shin: markPaid,
-          moon: markPaid,
-          eun: markPaid
+          moon: markPaid
         }
       });
 
@@ -2312,7 +2293,7 @@
     async function toggleDividendPaid(dividendId, partnerId) {
       const item = state.dividends.find(d => d.id === dividendId);
       if (!item) return;
-      if (!item.paid) item.paid = { shin: true, moon: true, eun: true };
+      if (!item.paid) item.paid = { shin: true, moon: true };
 
       const op = getActiveOperator();
       const partner = getPartnerById(partnerId);
@@ -2857,7 +2838,7 @@
       if (periodDividends.length === 0) {
         dividendTbody.innerHTML = `
           <tr>
-            <td colspan="7" class="px-5 py-10 text-center text-sm text-slate-400">
+            <td colspan="6" class="px-5 py-10 text-center text-sm text-slate-400">
               해당 기간의 배당 실행 이력이 없습니다.
             </td>
           </tr>
@@ -2891,7 +2872,6 @@
               <td class="px-5 py-3.5 text-right font-bold text-slate-900 tabular-nums whitespace-nowrap">${formatWon(d.totalAmount)}</td>
               ${renderSplitCell('shin')}
               ${renderSplitCell('moon')}
-              ${renderSplitCell('eun')}
               <td class="px-5 py-3.5 text-center whitespace-nowrap">
                 <button
                   onclick="deleteDividend('${d.id}')"
@@ -3015,7 +2995,7 @@
           date: item.date || '',
           order: idx,
           category: '배당 지급',
-          subLabel: '신인수·김문철·김정섭',
+          subLabel: '신인수·김문철',
           title: item.memo || '정기 배당',
           inAmount: 0,
           outAmount: amt,

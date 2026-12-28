@@ -6,14 +6,14 @@
   if (!B) return;
 
   const MODULE_PATHS = {
-    "new-arrivals": "modules/new-arrivals/index.html?v=20261226a",
-    order: "modules/order/index.html?v=20261220b",
-    "store-ledger": "modules/store-ledger/index.html?v=20261226a",
-    partnership: "modules/partnership/index.html?v=20261226a",
-    factory: "modules/factory/index.html?v=20261226a",
-    inventory: "modules/inventory/index.html?v=20261226a",
+    "new-arrivals": "modules/new-arrivals/index.html?v=20261228a",
+    order: "modules/order/index.html?v=20261228a",
+    "store-ledger": "modules/store-ledger/index.html?v=20261228a",
+    partnership: "modules/partnership/index.html?v=20261228a",
+    factory: "modules/factory/index.html?v=20261228a",
+    inventory: "modules/inventory/index.html?v=20261228a",
     strategy: "modules/strategy/index.html",
-    checklist: "modules/checklist/index.html?v=20261226a",
+    checklist: "modules/checklist/index.html?v=20261228a",
   };
 
   const MODULE_TITLES = {

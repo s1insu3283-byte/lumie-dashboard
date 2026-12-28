@@ -331,6 +331,10 @@
         : "본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력하면, 1~8번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.");
 
     const loginInput = $("pinLoginInput");
+    const usernameInput = $("pinLoginUsername");
+    if (usernameInput) {
+      usernameInput.value = pinTargetAuthor;
+    }
     loginInput.value = "";
     loginInput.type = "password";
     const visBtn = $("pinLoginToggleVisBtn");
@@ -370,6 +374,17 @@
     }
 
     const loggedInAuthor = B.loginAuthor(pinTargetAuthor);
+    // 브라우저/iCloud 암호 관리자에 현재 로그인 계정·비밀번호 저장 제안
+    try {
+      if (window.PasswordCredential && navigator.credentials && typeof navigator.credentials.store === "function") {
+        const cred = new window.PasswordCredential({
+          id: loggedInAuthor,
+          name: loggedInAuthor,
+          password: pin,
+        });
+        navigator.credentials.store(cred).catch(() => {});
+      }
+    } catch {}
     const nextMod = pendingModuleAfterLogin;
     const nextAction = pendingActionAfterLogin;
     closePinLoginModal();
@@ -414,6 +429,8 @@
       return;
     }
     $("pinChangeAuthor").value = B.getActiveAuthor();
+    const changeUser = $("pinChangeUsername");
+    if (changeUser) changeUser.value = $("pinChangeAuthor").value;
     $("pinCurrentInput").value = "";
     $("pinNewInput").value = "";
     $("pinConfirmInput").value = "";
@@ -1193,6 +1210,8 @@
           return;
         }
         pinTargetAuthor = btn.dataset.pinAuthor;
+        const usernameInput = $("pinLoginUsername");
+        if (usernameInput) usernameInput.value = pinTargetAuthor;
         updatePinAuthorBtns();
         $("pinLoginDesc").textContent =
           pinTargetAuthor === B.FACTORY_VIEWER
@@ -1203,6 +1222,24 @@
         updatePinDots();
         $("pinLoginInput").focus();
       });
+    });
+
+    // iCloud 암호 자동완성으로 계정 이름이 채워지면 해당 작업자 버튼을 자동 선택
+    const syncAuthorFromUsernameInput = (e) => {
+      const val = String(e.target.value || "").trim();
+      if (!val) return;
+      const matched = B.AUTHORS.find((a) => val === a || val.includes(a));
+      if (matched && (!pinModalLockedAuthor || matched === pinModalLockedAuthor)) {
+        pinTargetAuthor = matched;
+        updatePinAuthorBtns();
+      }
+    };
+    $("pinLoginUsername")?.addEventListener("input", syncAuthorFromUsernameInput);
+    $("pinLoginUsername")?.addEventListener("change", syncAuthorFromUsernameInput);
+
+    $("pinChangeAuthor")?.addEventListener("change", (e) => {
+      const changeUser = $("pinChangeUsername");
+      if (changeUser) changeUser.value = e.target.value;
     });
 
     $("pinLoginInput").addEventListener("input", (e) => {

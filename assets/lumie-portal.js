@@ -280,7 +280,7 @@
   }
 
   // ──────────────────────────────
-  // 통합 비밀번호 로그인 모달 (작업자 4명 · 영문/숫자 4~20자)
+  // 통합 비밀번호 로그인 모달 (작업자 3명 · 영문/숫자 4~20자)
   // ──────────────────────────────
   function updatePinDots() {
     // 영문·숫자 가변 길이(4~20자) 비밀번호 전환으로 4자리 고정 점 미사용
@@ -328,7 +328,7 @@
       customDesc ||
       (pinTargetAuthor === B.FACTORY_VIEWER
         ? "'공장' 계정은 5번 공장 발주 대시보드의 디자인별 공장 작업내역만 열람할 수 있습니다 (수정 불가)."
-        : "본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력하면, 1~7번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.");
+        : "본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력하면, 1~8번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.");
 
     const loginInput = $("pinLoginInput");
     loginInput.value = "";
@@ -469,7 +469,7 @@
     const container = $("activityListContainer");
 
     if (filtered.length === 0) {
-      container.innerHTML = `<div class="activity-empty">조건에 맞는 작업 이력이 아직 없습니다.<br />1~7번 대시보드에서 작업하면 작업자 이름과 함께 자동 기록됩니다.</div>`;
+      container.innerHTML = `<div class="activity-empty">조건에 맞는 작업 이력이 아직 없습니다.<br />1~8번 대시보드에서 작업하면 작업자 이름과 함께 자동 기록됩니다.</div>`;
       return;
     }
 
@@ -924,7 +924,7 @@
     const doLock = () => {
       B.logoutAuthor();
       showHome();
-      showToast("작업자 화면이 잠겼습니다. 1~7번 입장 시 비밀번호가 필요합니다.");
+      showToast("작업자 화면이 잠겼습니다. 1~8번 입장 시 비밀번호가 필요합니다.");
     };
     $("homeLockBtn").addEventListener("click", doLock);
     $("wsLockBtn").addEventListener("click", doLock);
@@ -991,7 +991,7 @@
         const filename = restoreBtn.dataset.restoreIcloud;
         if (
           !window.confirm(
-            `내 아이클라우드 백업 파일 '${filename}' 시점으로 1~7번 대시보드 전체를 복원할까요?\n(복원 직전 현재 상태는 브라우저 안전 백업에 자동 저장되며, 복원된 데이터는 다른 컴퓨터에도 즉시 반영됩니다)`
+            `내 아이클라우드 백업 파일 '${filename}' 시점으로 1~8번 대시보드 전체를 복원할까요?\n(복원 직전 현재 상태는 브라우저 안전 백업에 자동 저장되며, 복원된 데이터는 다른 컴퓨터에도 즉시 반영됩니다)`
           )
         ) {
           return;
@@ -1053,7 +1053,7 @@
       if (!file || !C) return;
       if (
         !window.confirm(
-          `'${file.name}' 백업 파일로 1~7번 대시보드 전체 데이터를 복원할까요?\n(복원 직전 현재 상태는 자동으로 브라우저 안전 백업에 저장됩니다)`
+          `'${file.name}' 백업 파일로 1~8번 대시보드 전체 데이터를 복원할까요?\n(복원 직전 현재 상태는 자동으로 브라우저 안전 백업에 저장됩니다)`
         )
       ) {
         return;
@@ -1082,7 +1082,7 @@
         const label = restoreBtn.dataset.backupLabel || "선택한 백업";
         if (
           !window.confirm(
-            `클라우드 백업 '${label}' 시점으로 1~7번 대시보드 전체를 복원할까요?\n(복원 직전 현재 상태는 브라우저 안전 백업에 자동 저장되며, 복원된 데이터는 다른 컴퓨터에도 즉시 반영됩니다)`
+            `클라우드 백업 '${label}' 시점으로 1~8번 대시보드 전체를 복원할까요?\n(복원 직전 현재 상태는 브라우저 안전 백업에 자동 저장되며, 복원된 데이터는 다른 컴퓨터에도 즉시 반영됩니다)`
           )
         ) {
           return;
@@ -1115,7 +1115,7 @@
       if (restoreBtn && C) {
         if (
           !window.confirm(
-            "선택한 브라우저 안전 백업 시점으로 1~7번 대시보드 전체를 복원할까요?\n(클라우드가 연결되어 있으면 다른 컴퓨터에도 함께 반영됩니다)"
+            "선택한 브라우저 안전 백업 시점으로 1~8번 대시보드 전체를 복원할까요?\n(클라우드가 연결되어 있으면 다른 컴퓨터에도 함께 반영됩니다)"
           )
         ) {
           return;
@@ -1197,7 +1197,7 @@
         $("pinLoginDesc").textContent =
           pinTargetAuthor === B.FACTORY_VIEWER
             ? "'공장' 계정은 5번 공장 발주 대시보드의 디자인별 공장 작업내역만 열람할 수 있습니다 (수정 불가)."
-            : "본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력하면, 1~7번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.";
+            : "본인 이름을 선택하고 비밀번호(영문·숫자 4~20자)를 입력하면, 1~8번 모든 작업 행위에 작업자 이름이 자동으로 표시됩니다.";
         $("pinLoginError").hidden = true;
         $("pinLoginInput").value = "";
         updatePinDots();

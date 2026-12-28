@@ -1565,16 +1565,21 @@
       };
     }
 
-    // 선지출 항목별 FIFO 자동 정산 상태 계산
+    // 선지출 항목별 FIFO 자동 정산 상태 계산 (과거 비활성 결제자 데이터도 안전 계산)
     function getAdvanceSettlementMap() {
       const map = {};
-      PARTNERS.forEach(p => {
+      const payerIds = new Set(PARTNERS.map(p => p.id));
+      state.expenses.forEach(exp => {
+        if (exp.payer && exp.payer !== 'company') payerIds.add(exp.payer);
+      });
+
+      payerIds.forEach(payerId => {
         const totalReimbursed = state.reimbursements
-          .filter(r => r.partnerId === p.id)
+          .filter(r => r.partnerId === payerId)
           .reduce((s, r) => s + (Number(r.amount) || 0), 0);
 
         const partnerExpenses = state.expenses
-          .filter(exp => exp.payer === p.id)
+          .filter(exp => exp.payer === payerId)
           .slice()
           .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
@@ -2574,6 +2579,11 @@
       const info = settlementInfo || { status: 'unsettled', paidAmount: 0, remainingAmount: exp.amount };
       if (info.status === 'settled') {
         return `<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium">정산완료</span>`;
+      }
+
+      // 현재 동업자 목록에 없는 과거 선지출 기록은 버튼 오류 방지를 위해 상태 뱃지만 안전 표시
+      if (!getPartnerById(exp.payer)) {
+        return `<span class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">이전 기록</span>`;
       }
 
       const quickMemo = `${exp.title} 정산 입금`.replace(/'/g, "\\'");

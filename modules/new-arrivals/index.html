@@ -889,7 +889,8 @@
         draftOriginalName: "",
         pendingDeleteId: null,
         cardColorIdx: {},
-        cardPhotoSide: {}
+        cardPhotoSide: {},
+        galleryLimit: 60
       };
 
       function getOperator() {
@@ -1158,8 +1159,8 @@
           const img = new Image();
           img.onload = () => {
             const canvas = document.createElement("canvas");
-            const maxW = 340;
-            const maxH = 440;
+            const maxW = 480;
+            const maxH = 620;
             const scale = Math.min(1, maxW / img.width, maxH / img.height);
             canvas.width = Math.max(1, Math.round(img.width * scale));
             canvas.height = Math.max(1, Math.round(img.height * scale));
@@ -1167,7 +1168,7 @@
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            callback({ name: file.name, dataUrl: canvas.toDataURL("image/jpeg", 0.62) });
+            callback({ name: file.name, dataUrl: canvas.toDataURL("image/jpeg", 0.68) });
           };
           img.src = ev.target.result;
         };
@@ -1420,7 +1421,10 @@
       }
 
       function renderGallery(container, filtered) {
-        container.innerHTML = `<div class="gallery-grid">${filtered.map(item => {
+        const limit = Math.max(60, Number(state.galleryLimit || 60));
+        const visibleList = filtered.slice(0, limit);
+        const remainCount = Math.max(0, filtered.length - visibleList.length);
+        container.innerHTML = `<div class="gallery-grid">${visibleList.map(item => {
           const st = getStageMeta(item.stage);
           const unitCost = getUnitTotalCost(item.costItems);
           const { sellingPrice } = calcSellingPrice(unitCost, item.marginType, item.marginPercent);
@@ -1454,9 +1458,9 @@
 
           let thumbHtml = "";
           if (chosenPhoto) {
-            thumbHtml = `<img class="thumb-img" src="${chosenPhoto.dataUrl}" alt="${escapeHtml(item.name)}" />`;
+            thumbHtml = `<img class="thumb-img" src="${chosenPhoto.dataUrl}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />`;
           } else if (fallbackModel) {
-            thumbHtml = `<img class="thumb-img" src="${fallbackModel.dataUrl}" alt="${escapeHtml(item.name)}" />`;
+            thumbHtml = `<img class="thumb-img" src="${fallbackModel.dataUrl}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async" />`;
           } else {
             thumbHtml = `<div class="thumb-empty">${renderGarmentSvg(item, activeColor && activeColor.hex)}<span class="thumb-badge-white">${activeColor ? `${escapeHtml(activeColor.name)} 사진 미등록` : escapeHtml(item.category)}</span></div>`;
           }
@@ -1528,7 +1532,15 @@
                 </div>
               </div>
             </article>`;
-        }).join("")}</div>`;
+        }).join("")}</div>${remainCount > 0 ? `<div style="display:flex;justify-content:center;padding:18px 0 8px;"><button type="button" id="loadMoreGalleryBtn" class="btn btn-soft" style="padding:10px 22px;font-weight:800;">더 보기 (${visibleList.length.toLocaleString("ko-KR")} / ${filtered.length.toLocaleString("ko-KR")}종 · 남은 ${remainCount.toLocaleString("ko-KR")}종)</button></div>` : ""}`;
+
+        const loadMoreBtn = container.querySelector("#loadMoreGalleryBtn");
+        if (loadMoreBtn) {
+          loadMoreBtn.addEventListener("click", () => {
+            state.galleryLimit = limit + 60;
+            renderAll();
+          });
+        }
 
         container.querySelectorAll(".color-chip").forEach(btn => {
           btn.addEventListener("click", e => {
@@ -1621,20 +1633,28 @@
                     </div>`;
                 }).join("")}
             </div>`;
-        }).join("")}</div>`;
+        }).join("")}</div>${remainCount > 0 ? `<div style="display:flex;justify-content:center;padding:18px 0 8px;"><button type="button" id="loadMoreGalleryBtn" class="btn btn-soft" style="padding:10px 22px;font-weight:800;">더 보기 (${visibleList.length.toLocaleString("ko-KR")} / ${filtered.length.toLocaleString("ko-KR")}종 · 남은 ${remainCount.toLocaleString("ko-KR")}종)</button></div>` : ""}`;
+
+        const loadMoreBtn = container.querySelector("#loadMoreGalleryBtn");
+        if (loadMoreBtn) {
+          loadMoreBtn.addEventListener("click", () => {
+            state.galleryLimit = limit + 60;
+            renderAll();
+          });
+        }
 
         container.querySelectorAll(".kanban-open").forEach(el => {
           el.addEventListener("click", () => openDetailModal(el.dataset.id, "spec"));
         });
         container.querySelectorAll(".stage-step-btn").forEach(btn => {
-          btn.addEventListener("click", e => {
+          btn.addEventListener("click", async e => {
             e.stopPropagation();
             const item = state.items.find(i => i.id === btn.dataset.id);
             if (!item) return;
             item.stage = Math.min(6, Math.max(1, Number(item.stage) + Number(btn.dataset.dir)));
             item.updatedAt = todayStr();
             item.author = getOperator();
-            saveItemsToStorage();
+            await saveItemsToStorage();
             if (B && B.syncNewArrivalToOrderAndFactory) {
               B.syncNewArrivalToOrderAndFactory(item, { author: item.author });
             }

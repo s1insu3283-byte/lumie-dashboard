@@ -876,7 +876,7 @@
         const isActive = ui.view === "design" && ui.selectedDesignId === design.id;
         const mainPhoto = getDesignMainPhoto(design);
         const thumbHtml = mainPhoto
-          ? `<div class="design-tab-thumb"><img src="${mainPhoto.dataUrl}" alt="${escapeHtml(design.name)}" /></div>`
+          ? `<div class="design-tab-thumb"><img src="${mainPhoto.dataUrl}" alt="${escapeHtml(design.name)}" loading="lazy" decoding="async" /></div>`
           : `<div class="design-tab-thumb is-empty"><span>${getDesignIcon(design.name)}</span></div>`;
 
         if (viewerMode) {

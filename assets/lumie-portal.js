@@ -6,12 +6,12 @@
   if (!B) return;
 
   const MODULE_PATHS = {
-    "new-arrivals": "modules/new-arrivals/index.html?v=20261228a",
+    "new-arrivals": "modules/new-arrivals/index.html?v=20261230a",
     order: "modules/order/index.html?v=20261228a",
     "store-ledger": "modules/store-ledger/index.html?v=20261228a",
     partnership: "modules/partnership/index.html?v=20261228a",
-    factory: "modules/factory/index.html?v=20261228a",
-    inventory: "modules/inventory/index.html?v=20261228a",
+    factory: "modules/factory/index.html?v=20261230a",
+    inventory: "modules/inventory/index.html?v=20261230a",
     strategy: "modules/strategy/index.html",
     checklist: "modules/checklist/index.html?v=20261228a",
   };
@@ -581,6 +581,23 @@
     if (modalBanner) modalBanner.dataset.state = state;
     if (modalDot) modalDot.className = `cloud-dot dot-${state}`;
     if (modalText) modalText.textContent = msg;
+
+    const v2Title = $("cloudV2Title");
+    const v2Desc = $("cloudV2Desc");
+    const v2Btn = $("btnCloudMigrateV2");
+    if (v2Title && v2Desc && C) {
+      if (st.v2Mode) {
+        v2Title.textContent = "✅ V2 대용량 동기화 모드 활성 (수천 개 신상 대응 중)";
+        v2Desc.innerHTML =
+          "사진은 <strong>Supabase Storage(파일 저장소)</strong>에 분리 저장되고 디자인은 <strong>1건씩 증분 동기화</strong>되고 있습니다. 기존 사진이 남아 있으면 아래 버튼으로 일괄 분리할 수 있습니다.";
+        if (v2Btn) v2Btn.textContent = "🔄 기존 사진 일괄 분리 & 동기화";
+      } else {
+        v2Title.textContent = "⚡ V2 대용량 모드 업그레이드 대기 (신상 수천 개 대비)";
+        v2Desc.innerHTML =
+          "아래 <strong>[📋 V2 SQL 복사]</strong>를 눌러 Supabase SQL Editor에서 <strong>1회만 Run</strong> 하시면, 즉시 사진이 Storage로 분리되어 수천 개 신상도 0.2초 만에 동기화됩니다.";
+        if (v2Btn) v2Btn.textContent = "🚀 사진 Storage 분리 & 대용량 전환 실행";
+      }
+    }
   }
 
   async function handleManualSaveSync() {
@@ -846,6 +863,11 @@
     refreshCloudStatusUI();
     refreshCloudInviteBox();
     $("cloudModal").hidden = false;
+    if (C && C.isConfigured() && typeof C.detectV2Capabilities === "function") {
+      C.detectV2Capabilities(C.getConfig(), { force: true }).then(() => {
+        refreshCloudStatusUI();
+      });
+    }
   }
 
   async function handleCloudConfigSubmit(e) {
@@ -1188,14 +1210,38 @@
       }
     });
 
-    $("btnCopySetupSql")?.addEventListener("click", async () => {
+    const copyV2SqlHandler = async () => {
       if (!C) return;
       const sql = C.getSetupSql();
       try {
         await navigator.clipboard.writeText(sql);
-        showToast("📋 초기 SQL이 복사되었습니다! Supabase SQL Editor에 붙여넣고 Run을 눌러주세요.");
+        showToast("📋 V2 대용량 SQL이 복사되었습니다! Supabase SQL Editor에 붙여넣고 Run을 1회 눌러주세요.");
       } catch {
-        showToast("복사에 실패했습니다. SQL 박스를 직접 드래그해 복사해 주세요.");
+        showToast("복사에 실패했습니다. 아래 SQL 박스를 직접 드래그해 복사해 주세요.");
+      }
+    };
+    $("btnCopySetupSql")?.addEventListener("click", copyV2SqlHandler);
+    $("btnCopyV2SqlTop")?.addEventListener("click", copyV2SqlHandler);
+
+    $("btnCloudMigrateV2")?.addEventListener("click", async () => {
+      if (!C || typeof C.migrateToV2Now !== "function") return;
+      const btn = $("btnCloudMigrateV2");
+      const origText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "⏳ 사진 분리 및 대용량 전환 중...";
+      setCloudModalMsg("");
+      const res = await C.migrateToV2Now();
+      btn.disabled = false;
+      btn.textContent = origText;
+      refreshCloudStatusUI();
+      refreshHomeSummary();
+      if (res.ok) {
+        const note = res.migratedPhotos > 0 ? ` (사진 ${res.migratedPhotos}장 Storage 분리 완료!)` : "";
+        setCloudModalMsg(`✅ V2 대용량 모드 전환 및 동기화 완료!${note}`, true);
+        showToast(`🚀 V2 대용량 전환 완료!${note}`);
+      } else {
+        setCloudModalMsg(res.error || "전환에 실패했습니다.", false);
+        showToast(`⚠️ ${res.error || "전환 실패"}`);
       }
     });
 

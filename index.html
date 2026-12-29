@@ -611,6 +611,18 @@
         <span id="cloudModalStatusText">현재 로컬 저장 모드 (클라우드 미연결)</span>
       </div>
 
+      <!-- 🚀 V2 대용량 모드 (수천 개 신상 · 사진 Storage 분리 + 디자인 개별 동기화) -->
+      <div id="cloudV2Box" class="cloud-invite-box" style="background:linear-gradient(135deg,#eefaf5 0%,#f4f9ff 100%);border-color:#b7e4d0;">
+        <div class="cloud-invite-title" id="cloudV2Title">🚀 V2 대용량 동기화 모드 (수천 개 신상 무제한 대응)</div>
+        <p class="cloud-invite-desc" id="cloudV2Desc">
+          신상·라벨·위챗 QR 사진을 <strong>Supabase Storage(파일 저장소)</strong>로 분리하고 디자인을 <strong>1건씩 개별 동기화</strong>하여, 신상이 수천 개로 늘어나도 0.2초 만에 막힘없이 동기화됩니다.
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" id="btnCloudMigrateV2" class="btn-primary btn-sm">🚀 사진 Storage 분리 &amp; 대용량 전환 실행</button>
+          <button type="button" id="btnCopyV2SqlTop" class="btn-secondary btn-sm">📋 V2 SQL 복사 (최초 1회)</button>
+        </div>
+      </div>
+
       <!-- 원클릭 팀원·공장 자동 연결 링크 (연결 완료 시 표시) -->
       <div id="cloudInviteBox" class="cloud-invite-box" hidden>
         <div class="cloud-invite-title">🔗 다른 컴퓨터 · 팀원 · 중국 공장 원클릭 연결 링크</div>
@@ -666,7 +678,7 @@
             <li>왼쪽 메뉴 <strong>Project Settings → API</strong>에서 <strong>Project URL</strong>과 <strong>anon public</strong> 키를 복사해 위에 붙여넣고 <strong>연결 테스트 및 저장</strong> 클릭!</li>
           </ol>
           <div class="sql-box-head">
-            <span>최초 1회 실행 SQL (실시간 동기화 + 클라우드 백업 공간 테이블)</span>
+            <span>최초 1회 실행 SQL (V2 대용량 모드: 실시간 동기화 + 디자인 테이블 + 사진 Storage 버킷)</span>
             <button type="button" id="btnCopySetupSql" class="btn-mini">📋 SQL 복사</button>
           </div>
           <pre id="cloudSetupSqlBlock" class="sql-code-block"></pre>
@@ -678,8 +690,8 @@
   <!-- 토스트 알림 -->
   <div id="portalToast" class="portal-toast" hidden></div>
 
-  <script src="assets/lumie-bridge.js?v=20261228a"></script>
-  <script src="assets/lumie-cloud.js?v=20261228a"></script>
-  <script src="assets/lumie-portal.js?v=20261228b"></script>
+  <script src="assets/lumie-bridge.js?v=20261230a"></script>
+  <script src="assets/lumie-cloud.js?v=20261230a"></script>
+  <script src="assets/lumie-portal.js?v=20261230a"></script>
 </body>
 </html>

@@ -1140,7 +1140,7 @@
           d.currentStock > 10 ? "has-stock" : d.currentStock > 0 ? "low-stock" : "zero-stock";
 
         const cardThumbHtml = d.mainPhoto
-          ? `<div class="dt-thumb"><img src="${d.mainPhoto}" alt="${escapeHtml(d.name)}" /></div>`
+          ? `<div class="dt-thumb"><img src="${d.mainPhoto}" alt="${escapeHtml(d.name)}" loading="lazy" decoding="async" /></div>`
           : `<div class="dt-thumb is-empty"><span>${getDesignIcon(d.name)}</span></div>`;
 
         return `

@@ -258,7 +258,7 @@
         if (m && m.dataUrl) count++;
       }
       const lp = item.labelPhotos || {};
-      for (const k of ["main", "care", "point"]) {
+      for (const k of ["main", "care", "point", "swatch"]) {
         for (const img of Array.isArray(lp[k]) ? lp[k] : []) {
           if (img && img.dataUrl) count++;
         }
@@ -319,7 +319,7 @@
         ...item,
         colors,
         modelImages,
-        labelPhotos: { main: [], care: [], point: [] },
+        labelPhotos: { main: [], point: [], swatch: [] },
       };
     });
   }
@@ -1171,7 +1171,7 @@
           costItems,
           photoChecks: { hangerFrontBack: false, modelFront: false, modelSide: false, modelBack: false, detailLabel: false },
           modelImages: [],
-          labelPhotos: { main: [], care: [], point: [] },
+          labelPhotos: { main: [], point: [], swatch: [] },
           syncedToOrder: true,
           syncedAt: getTodayLocal(),
           author: normalizeAuthor(g.createdBy || cData?.updatedBy || ADMIN_AUTHORS[0]),

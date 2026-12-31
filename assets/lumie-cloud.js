@@ -459,7 +459,7 @@
       }
       const lp = item.labelPhotos;
       if (lp && typeof lp === "object") {
-        for (const k of ["main", "care", "point"]) {
+        for (const k of ["main", "care", "point", "swatch"]) {
           for (const img of Array.isArray(lp[k]) ? lp[k] : []) {
             if (img && isInlineDataUrl(img.dataUrl)) {
               refs.push({ obj: img, key: "dataUrl", source: "new_arrivals" });

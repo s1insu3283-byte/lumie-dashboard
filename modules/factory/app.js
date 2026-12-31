@@ -1347,13 +1347,22 @@
   function getDesignLabelSpec(design) {
     const na = findNewArrivalForDesign(design);
     const lp = (na && na.labelPhotos && typeof na.labelPhotos === "object") ? na.labelPhotos : {};
-    const main = Array.isArray(lp.main) ? lp.main.filter((x) => x && x.dataUrl) : [];
-    const care = Array.isArray(lp.care) ? lp.care.filter((x) => x && x.dataUrl) : [];
+    const rawMain = Array.isArray(lp.main) ? lp.main.filter((x) => x && x.dataUrl) : [];
+    const rawCare = Array.isArray(lp.care) ? lp.care.filter((x) => x && x.dataUrl) : [];
+    const seenMain = new Set(rawMain.map((x) => x.dataUrl));
+    const main = [...rawMain];
+    for (const cImg of rawCare) {
+      if (!seenMain.has(cImg.dataUrl)) {
+        seenMain.add(cImg.dataUrl);
+        main.push(cImg);
+      }
+    }
     const point = Array.isArray(lp.point) ? lp.point.filter((x) => x && x.dataUrl) : [];
+    const swatch = Array.isArray(lp.swatch) ? lp.swatch.filter((x) => x && x.dataUrl) : [];
     const note = String((na && na.labelNote) || "").trim();
     const fabric = String((na && na.fabric) || "").trim();
-    const totalCount = main.length + care.length + point.length;
-    return { main, care, point, note, fabric, totalCount, hasAny: totalCount > 0 || Boolean(note) };
+    const totalCount = main.length + point.length + swatch.length;
+    return { main, point, swatch, note, fabric, totalCount, hasAny: totalCount > 0 || Boolean(note) };
   }
 
   function buildFactoryLabelSpecCardHtml(design) {
@@ -1362,17 +1371,17 @@
     if (!spec.hasAny) return "";
 
     const groups = [
-      { key: "main", title: "메인 라벨", sub: "목 속쪽", items: spec.main },
-      { key: "care", title: "품질 라벨", sub: "안쪽 케어라벨", items: spec.care },
+      { key: "main", title: "메인 라벨 · 품질 라벨", sub: "목 속쪽 · 안쪽 케어라벨", items: spec.main },
       { key: "point", title: "포인트 라벨 · 패치", sub: `${spec.point.length}장`, items: spec.point },
+      { key: "swatch", title: "원단 스와치", sub: `${spec.swatch.length}장`, items: spec.swatch },
     ];
 
     return `
-      <section class="card factory-label-card" aria-label="부착 라벨 및 패치 확인">
+      <section class="card factory-label-card" aria-label="라벨·패치·원단스와치 확인">
         <div class="card-header">
           <div class="card-header-left">
-            <span class="card-step-badge" style="background:#9a3412;">🏷️ 라벨 · 패치 확인</span>
-            <span class="card-title">${escapeHtml(design.name)} 부착 라벨 · 패치 가이드</span>
+            <span class="card-step-badge" style="background:#9a3412;">🏷️ 라벨·패치·원단스와치</span>
+            <span class="card-title">${escapeHtml(design.name)} 라벨 · 패치 · 원단스와치 가이드</span>
           </div>
           <span class="sort-label">총 ${spec.totalCount}장 · 사진 클릭 시 확대</span>
         </div>
@@ -1427,14 +1436,14 @@
         const mainPhoto = getDesignMainPhoto(d);
         if (!spec.hasAny && !mainPhoto) return "";
         const groups = [
-          { title: "메인 라벨 (목 속쪽)", items: spec.main },
-          { title: "품질 라벨 (안쪽)", items: spec.care },
+          { title: "메인 라벨 · 품질 라벨", items: spec.main },
           { title: "포인트 라벨 · 패치", items: spec.point },
+          { title: "원단 스와치", items: spec.swatch },
         ];
         return `
           <div class="ps-label-wrap">
             <div class="ps-label-design-head">
-              👕 ${escapeHtml(d.name)}${d.code ? ` (${escapeHtml(d.code)})` : ""}${spec.fabric ? ` · ${escapeHtml(spec.fabric)}` : ""} — 메인 사진 &amp; 부착 라벨 · 패치 확인
+              👕 ${escapeHtml(d.name)}${d.code ? ` (${escapeHtml(d.code)})` : ""}${spec.fabric ? ` · ${escapeHtml(spec.fabric)}` : ""} — 메인 사진 &amp; 라벨 · 패치 · 원단스와치 확인
             </div>
             <div class="ps-visual-body">
               <div class="ps-main-photo-box">
@@ -1471,7 +1480,7 @@
       .filter(Boolean);
 
     if (blocks.length === 0) return "";
-    return `<div class="ps-section-title">디자인 메인 사진 · 부착 라벨 · 패치 확인 (1번 신상 자동연동)</div>${blocks.join("")}`;
+    return `<div class="ps-section-title">디자인 메인 사진 · 라벨 · 패치 · 원단스와치 확인 (1번 신상 자동연동)</div>${blocks.join("")}`;
   }
 
   function openFactoryLightbox(src, title, sub) {
@@ -1479,7 +1488,7 @@
     const titleEl = $("factoryLightboxTitle");
     const subEl = $("factoryLightboxSub");
     if (imgEl) imgEl.src = src || "";
-    if (titleEl) titleEl.textContent = title || "라벨 · 패치 사진 확인";
+    if (titleEl) titleEl.textContent = title || "라벨 · 패치 · 원단스와치 사진 확인";
     if (subEl) subEl.textContent = sub || "";
     openModal("factoryLightboxModal");
   }

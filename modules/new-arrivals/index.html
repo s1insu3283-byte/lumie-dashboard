@@ -750,7 +750,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <script src="../../assets/lumie-bridge.js?v=20261228a"></script>
+  <script src="../../assets/lumie-bridge.js?v=20261231a"></script>
   <script>
     (function () {
       "use strict";
@@ -951,12 +951,22 @@
         if (!Array.isArray(item.modelImages)) item.modelImages = [];
         if (item.mainPhotoRef === undefined) item.mainPhotoRef = null;
         if (!item.labelPhotos || typeof item.labelPhotos !== "object") {
-          item.labelPhotos = { main: [], care: [], point: [] };
+          item.labelPhotos = { main: [], point: [], swatch: [] };
         } else {
+          const rawMain = Array.isArray(item.labelPhotos.main) ? item.labelPhotos.main.filter(x => x && x.dataUrl) : [];
+          const rawCare = Array.isArray(item.labelPhotos.care) ? item.labelPhotos.care.filter(x => x && x.dataUrl) : [];
+          const seenMain = new Set(rawMain.map(x => x.dataUrl));
+          const mergedMain = [...rawMain];
+          for (const cImg of rawCare) {
+            if (!seenMain.has(cImg.dataUrl)) {
+              seenMain.add(cImg.dataUrl);
+              mergedMain.push(cImg);
+            }
+          }
           item.labelPhotos = {
-            main: Array.isArray(item.labelPhotos.main) ? item.labelPhotos.main.filter(x => x && x.dataUrl) : [],
-            care: Array.isArray(item.labelPhotos.care) ? item.labelPhotos.care.filter(x => x && x.dataUrl) : [],
-            point: Array.isArray(item.labelPhotos.point) ? item.labelPhotos.point.filter(x => x && x.dataUrl) : []
+            main: mergedMain,
+            point: Array.isArray(item.labelPhotos.point) ? item.labelPhotos.point.filter(x => x && x.dataUrl) : [],
+            swatch: Array.isArray(item.labelPhotos.swatch) ? item.labelPhotos.swatch.filter(x => x && x.dataUrl) : []
           };
         }
         if (!item.photoChecks || typeof item.photoChecks !== "object") {
@@ -1184,13 +1194,13 @@
       }
 
       const LABEL_PHOTO_SLOTS = [
-        { key: "main", title: "메인 라벨", sub: "목 속쪽", max: 4 },
-        { key: "care", title: "품질 라벨", sub: "안쪽 케어라벨", max: 4 },
-        { key: "point", title: "포인트 라벨 · 패치", sub: "여러 장 가능", max: 10 }
+        { key: "main", title: "메인 라벨 · 품질 라벨", sub: "목 속쪽 · 안쪽 케어라벨", max: 8 },
+        { key: "point", title: "포인트 라벨 · 패치", sub: "여러 장 가능", max: 10 },
+        { key: "swatch", title: "원단 스와치", sub: "원단 샘플 · 탕색 확인", max: 10 }
       ];
 
       function createEmptyLabelPhotos() {
-        return { main: [], care: [], point: [] };
+        return { main: [], point: [], swatch: [] };
       }
 
       let newFormLabelPhotos = createEmptyLabelPhotos();
@@ -1199,15 +1209,25 @@
         if (!container) return;
         const lp = labelPhotosObj || createEmptyLabelPhotos();
         if (!Array.isArray(lp.main)) lp.main = [];
-        if (!Array.isArray(lp.care)) lp.care = [];
+        if (Array.isArray(lp.care) && lp.care.length > 0) {
+          const seen = new Set(lp.main.map(x => x && x.dataUrl));
+          lp.care.forEach(cImg => {
+            if (cImg && cImg.dataUrl && !seen.has(cImg.dataUrl)) {
+              seen.add(cImg.dataUrl);
+              lp.main.push(cImg);
+            }
+          });
+          delete lp.care;
+        }
         if (!Array.isArray(lp.point)) lp.point = [];
-        const totalCnt = lp.main.length + lp.care.length + lp.point.length;
+        if (!Array.isArray(lp.swatch)) lp.swatch = [];
+        const totalCnt = lp.main.length + lp.point.length + lp.swatch.length;
 
         container.innerHTML = `
           <div class="label-photo-panel">
             <div class="label-photo-panel-head">
               <div class="label-photo-panel-title">
-                <span>🏷️ 라벨 · 패치 사진 등록</span>
+                <span>🏷️ 라벨 · 패치 · 원단스와치 등록</span>
                 <span style="font-size:10.5px; padding:1px 6px; border-radius:999px; background:${totalCnt > 0 ? "#fdf0f4" : "var(--bg-warm)"}; color:${totalCnt > 0 ? "var(--accent-rose)" : "var(--tx-muted)"};">${totalCnt}장</span>
               </div>
               <span class="label-photo-panel-sub">등록한 사진은 5번 공장 발주 화면·작업지시서에 자동 표시됩니다</span>
@@ -2695,8 +2715,8 @@
             modelImages: [],
             labelPhotos: {
               main: [...(newFormLabelPhotos.main || [])],
-              care: [...(newFormLabelPhotos.care || [])],
-              point: [...(newFormLabelPhotos.point || [])]
+              point: [...(newFormLabelPhotos.point || [])],
+              swatch: [...(newFormLabelPhotos.swatch || [])]
             },
             syncedToOrder: true,
             syncedAt: todayStr(),
